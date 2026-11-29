@@ -1,5 +1,8 @@
 # دليل التطوير — NQ Central
 
+> ملحوظة (نوفمبر 2026): الريبو ده فيه `server/` و `app/` و `desktop/` و `docs/`. فولدرات `flutter/` و `ios/` و `dev/` المذكورة تحت مش موجودة هنا.
+> عنوان الريبو الحالي: https://github.com/ittestnq-spec/NQ-Phone-v2026
+
 الدليل ده بيشرح إزاي تشغّل المشروع على جهازك، وتعدّل فيه، وتجرّب، وبعدين تنزّل التعديل على السيرفر.
 
 ---
@@ -40,7 +43,7 @@
 ## 3. هات الكود
 
 ```bash
-git clone https://github.com/salimman2027/Central.git
+git clone https://github.com/ittestnq-spec/NQ-Phone-v2026.git Central
 cd Central
 ```
 (لو بتستخدم الملف المضغوط بدل جيت هب: فكّه وادخل الفولدر — بس الأفضل جيت عشان تقدر ترفع تعديلاتك.)
