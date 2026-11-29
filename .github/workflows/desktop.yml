@@ -1,0 +1,30 @@
+name: Windows app
+on:
+  push:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Build installer
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+      - uses: actions/upload-artifact@v4
+        with: { name: nq-phone-windows, path: "desktop/dist/*.exe" }
+      - name: Publish to release "latest" (exe + latest.json للتحديث التلقائي)
+        shell: bash
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          f=$(ls desktop/dist/NQ-Phone-Setup-*.exe | head -1)
+          node desktop/scripts/make-latest.js "$f" "نسخة $(node -p "require('./desktop/package.json').version")"
+          cp "$f" NQ-Phone-Setup.exe
+          gh release view latest -R ${{ github.repository }} >/dev/null 2>&1 || gh release create latest -R ${{ github.repository }} --title "NQ (latest)" --notes "آخر النسخ" --latest
+          gh release upload latest "$f" desktop/dist/latest.json NQ-Phone-Setup.exe --clobber -R ${{ github.repository }}
