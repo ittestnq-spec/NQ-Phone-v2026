@@ -747,6 +747,13 @@ html[data-nqm] body #toast,html[data-nqm] body .toast { bottom:96px !important; 
       <div id="srvMsg" style="font-size:13px;color:var(--muted);margin-top:8px"></div>
     </details>
   </div>
+  <details style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px">
+    <summary><b>📣 بلّغ عن مشكلة</b></summary>
+    <div style="color:var(--muted);font-size:12px;margin-top:6px">اكتب اللي حصل (مثلًا: البرنامج علّق وأنا بتصل، أو الصوت بيقطع). البلاغ بيوصل للمدير ومعاه سجل آخر الأحداث على جهازك.</div>
+    <textarea id="diagNote" rows="3" style="width:100%;margin-top:8px;box-sizing:border-box" placeholder="إيه اللي حصل؟"></textarea>
+    <button class="btn" style="width:100%;margin-top:8px" onclick="NQDiag.report()">ابعت البلاغ</button>
+    <div id="diagMsg" style="font-size:13px;color:var(--muted);margin-top:6px"></div>
+  </details>
   <div id="queueInfo" style="color:var(--muted);font-size:13px;margin:12px 4px"></div>
 </section>
 
@@ -1552,6 +1559,118 @@ const NQAuth = {
 };
 
 /* ---------- phone ---------- */
+/* ---------- 🩺 مسجّل الأعطال: بيسجّل اللي بيحصل عند الموظف (فصل، تهنيج، أخطاء، جودة الصوت) ويبعته للوحة «صحة الأجهزة» ---------- */
+const NQDiag = {
+  q: [], off: 0, _busy: false, dev: "",
+  init() {
+    this.dev = store.get("nq_dev", "");
+    if (!this.dev) { this.dev = Math.random().toString(36).slice(2, 10); store.set("nq_dev", this.dev); }
+    const old = store.get("nq_diag_q", []); this.q = Array.isArray(old) ? old.slice(-400) : [];   // اللي ماتبعتش قبل ما البرنامج يتقفل
+    addEventListener("error", e => { if (!e.message) return; this.add("js_err", e.message, { src: String(e.filename || "").split("/").pop().slice(0, 40), line: e.lineno || 0 }); });
+    addEventListener("unhandledrejection", e => { const r = e.reason; this.add("js_err", (r && (r.message || r.name)) || String(r || "promise"), { promise: 1 }); });
+    addEventListener("online", () => this.add("net_on"));
+    addEventListener("offline", () => this.add("net_off"));
+    // الصفحة هنّجت؟ تايمر كل ثانيتين — لو اتأخر أكتر من 4 ثواني يبقى الصفحة كانت واقفة (أو الجهاز نام)
+    let last = Date.now();
+    setInterval(() => { const n = Date.now(), gap = n - last - 2000; last = n;
+      if (gap > 4000) this.add("freeze", "", { ms: gap, hidden: document.hidden ? 1 : 0, call: NQPhone.session ? 1 : 0 }); }, 2000);
+    setInterval(() => this.flush(), 120000);
+    setTimeout(() => this.flush(), 20000);
+    addEventListener("pagehide", () => this.save());
+    this.add("start", APP_VER, { ua: navigator.userAgent.slice(0, 150), cores: navigator.hardwareConcurrency || 0, mem: navigator.deviceMemory || 0 });
+  },
+  add(k, m, d, noEcho) {
+    const ev = { t: new Date().toISOString(), k, m: m ? String(m).slice(0, 300) : "" };
+    if (d) ev.d = d;
+    this.q.push(ev); if (this.q.length > 400) this.q.splice(0, this.q.length - 400);
+    if (!noEcho) try { window.NQDesk && NQDesk.diag && NQDesk.diag(ev); } catch (e) {}
+    this.save();
+    if (/^(reg_fail|call_bad|ice_fail|mic_err|report|render_gone|unresponsive|gpu_gone|main_err)$/.test(k)) { clearTimeout(this._ft); this._ft = setTimeout(() => this.flush(), 10000); }
+  },
+  save() { clearTimeout(this._st); this._st = setTimeout(() => store.set("nq_diag_q", this.q.slice(-400)), 300); },
+  async flush(force) {
+    if (!this.q.length || this._busy || (!force && Date.now() < this.off)) return false;
+    const ext = NQPhone.ext, pw = NQPhone.pass; if (!ext || !pw) return false;
+    const batch = this.q.slice(0, 200); this._busy = true;
+    try {
+      // text/plain: من غير preflight عشان يشتغل من التطبيق كمان
+      const r = await fetch(`https://${NQSettings.load().host}/calls-app/diag`, { method: "POST", headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ ext, password: pw, dev: { id: this.dev, app: APP_VER }, events: batch }) });
+      if (r.ok) { this.q.splice(0, batch.length); this.save(); if (this.q.length) setTimeout(() => this.flush(), 3000); return true; }
+      this.off = Date.now() + (r.status === 404 ? 30 : 5) * 60000;   // 404 = السيرفر لسه ماتحدّثش
+    } catch (e) { this.off = Date.now() + 2 * 60000; }
+    finally { this._busy = false; }
+    return false;
+  },
+  /* جودة الصوت أثناء المكالمة: كل 5 ثواني getStats → في الآخر ملخص (تأخير، تذبذب، فقد، MOS تقريبي) */
+  watch(pc) {
+    if (!pc || pc._nqQ) return;
+    const st = { rtt: [], jit: [], lost: 0, recv: 0, relay: 0, iceBad: 0 };
+    pc.addEventListener("iceconnectionstatechange", () => {
+      const s = pc.iceConnectionState;
+      if (s === "failed") { st.iceBad++; this.add("ice_fail", "", { num: NQPhone.peer || "" }); }
+      else if (s === "disconnected") { st.iceBad++; this.add("ice_drop", "", { num: NQPhone.peer || "" }); }
+    });
+    const tick = async () => {
+      if (pc.signalingState === "closed") return clearInterval(iv);
+      try {
+        const r = await pc.getStats(); let pair = null;
+        r.forEach(x => {
+          if (x.type === "inbound-rtp" && (x.kind === "audio" || x.mediaType === "audio")) { st.lost = Math.max(0, x.packetsLost || 0); st.recv = x.packetsReceived || 0; if (x.jitter != null) st.jit.push(x.jitter * 1000); }
+          if (x.type === "remote-inbound-rtp" && x.roundTripTime != null) st.rtt.push(x.roundTripTime * 1000);
+          if (x.type === "candidate-pair" && (x.nominated || x.selected) && x.state === "succeeded") pair = x;
+        });
+        if (pair) { if (pair.currentRoundTripTime != null && !st.rtt.length) st.rtt.push(pair.currentRoundTripTime * 1000);
+          const lc = r.get && r.get(pair.localCandidateId); if (lc && lc.candidateType === "relay") st.relay = 1; }
+      } catch (e) {}
+    };
+    const iv = setInterval(tick, 5000); setTimeout(tick, 1500);
+    pc._nqQ = () => {
+      clearInterval(iv);
+      const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+      const rtt = avg(st.rtt), jit = avg(st.jit), tot = st.lost + st.recv, loss = tot ? st.lost / tot * 100 : null;
+      if (rtt == null && jit == null && loss == null) return null;
+      // E-model مبسّط → MOS من 1 لـ 4.5
+      const lat = (rtt || 0) / 2 + (jit || 0) * 2 + 10;
+      let R = 93.2 - (lat < 160 ? lat / 40 : (lat - 120) / 10) - (loss || 0) * 2.5;
+      R = Math.max(0, Math.min(100, R));
+      const mos = 1 + 0.035 * R + 7e-6 * R * (R - 60) * (100 - R);
+      const q = { mos: +mos.toFixed(2) };
+      if (rtt != null) q.rtt = Math.round(rtt); if (jit != null) q.jit = Math.round(jit); if (loss != null) q.loss = +loss.toFixed(1);
+      if (st.relay) q.relay = 1; if (st.iceBad) q.ice = st.iceBad; q.pk = st.recv;
+      return q;
+    };
+  },
+  /* نهاية المكالمة: «call» عادي، و«call_bad» لو اتقطعت لسبب تقني أو الصوت كان وحش */
+  callEnd(s, info, ev) {
+    let q = null; try { q = s.connection && s.connection._nqQ ? s.connection._nqQ() : null; } catch (e) {}
+    const m = ev && ev.message, code = m && m.status_code;
+    const cause = String((info && info.cause) || "");
+    const tech = /Connection Error|Internal Error|WebRTC Error|RTP Timeout|Bad Media Description|Missing SDP|Incompatible SDP|Dialog Error|User Denied Media Access|Authentication Error/i.test(cause)
+      || (!info.answered && info.direction === "out" && (code === 488 || code === 500 || code === 503 || (code === 403 && !/Forbidden/i.test(cause))));
+    const poor = q && (q.mos < 3.5 || (q.loss || 0) > 3) && info.duration > 5;
+    const d = { dir: info.direction, num: info.number, ans: info.answered ? 1 : 0, dur: info.duration, code: code || 0 };
+    if (q) d.q = q;
+    if (/Media Access/i.test(cause)) this.add("mic_err", cause, d);
+    this.add(tech || poor ? "call_bad" : "call", cause, d);
+  },
+  /* زرار «بلّغ عن مشكلة» في الإعدادات (ومن قايمة الأيقونة في الويندوز) */
+  openReport() {
+    show("scrSettings");
+    const t = $("diagNote"); if (t) { t.closest("details") && (t.closest("details").open = true); setTimeout(() => { t.scrollIntoView({ block: "center" }); t.focus(); }, 200); }
+  },
+  async report() {
+    const t = $("diagNote"), msg = $("diagMsg"), txt = (t.value || "").trim();
+    const ua = NQPhone.ua;
+    this.add("report", txt || "من غير وصف", { reg: ua && ua.isRegistered && ua.isRegistered() ? 1 : 0, ws: ua && ua.isConnected && ua.isConnected() ? 1 : 0,
+      online: navigator.onLine ? 1 : 0, call: NQPhone.session ? 1 : 0, scr: (document.querySelector(".screen.on") || {}).id || "" });
+    msg.textContent = "بيبعت…";
+    const ok = await this.flush(true);
+    msg.textContent = ok ? "✔ البلاغ وصل للمدير ومعاه سجل آخر الأحداث — شكرًا" : (NQPhone.ext ? "اتحفظ على الجهاز وهيتبعت أول ما السيرفر يستقبل" : "ادخل بحسابك الأول عشان البلاغ يتبعت");
+    if (ok) t.value = "";
+  }
+};
+
 const NQPhone = {
   ua: null, session: null, muted: false, speaker: false, callStart: null, direction: null, peer: null, timer: null, ext: null, pass: null,
 
@@ -1580,15 +1699,19 @@ const NQPhone = {
       connection_recovery_min_interval: 2, connection_recovery_max_interval: 30
     });
     this.ua = ua;
-    ua.on("registered", () => { if (ua !== this.ua) return; this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); });
-    ua.on("unregistered", () => { if (ua === this.ua) this._reg(false); });
+    ua.on("registered", () => { if (ua !== this.ua) return; if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); });
+    ua.on("unregistered", () => { if (ua === this.ua) { ua._nqReg = 0; NQDiag.add("unreg"); this._reg(false); } });
+    ua.on("connected", () => { if (ua !== this.ua) return; if (ua._nqDown) { NQDiag.add("ws_up", "", { down: Date.now() - ua._nqDown }); ua._nqDown = 0; } });
     ua.on("registrationFailed", e => { if (ua !== this.ua) return;
+      ua._nqReg = 0; NQDiag.add("reg_fail", e.cause, { code: (e.response && e.response.status_code) || 0 });
       this._reg(false);
       const bad = e.cause === "Authentication Error" || e.cause === "Rejected";
       if (bad) { store.del("nq_login"); if (this.ua) { try { this.ua.stop(); } catch (x) {} } this.ua = null; this.ext = null; this._reg(false); }
       this._err(bad ? "الحساب اتغيّر — ادخل تاني باسم المستخدم وكلمة السر" : "فشل الدخول: " + e.cause);
     });
-    ua.on("disconnected", () => { if (ua !== this.ua) return; this._reg(false); this._err("مش قادر يوصل للسنترال — بيحاول تاني…"); });
+    ua.on("disconnected", e => { if (ua !== this.ua) return;
+      if (!ua._nqDown) { ua._nqDown = Date.now(); ua._nqReg = 0; NQDiag.add("ws_down", "", { code: (e && e.code) || 0, reason: String((e && e.reason) || "").slice(0, 60), online: navigator.onLine ? 1 : 0, call: this.session ? 1 : 0 }); }
+      this._reg(false); this._err("مش قادر يوصل للسنترال — بيحاول تاني…"); });
     ua.on("newRTCSession", e => this._onSession(e));
     this.ua.start();
   },
@@ -1640,7 +1763,13 @@ const NQPhone = {
     if (window.Android) Android.onCallStateChanged(true); iosCall(true);
     const out = pbxNumber(number);
     if (out !== number) toast(`📞 بيتصل على ${out} (رقم مصري من الشريحة السعودي)`);
-    NQAudio.media().then(m => this.ua.call(`sip:${out}@${CONFIG.domain}`, { ...m, pcConfig: { iceServers: CONFIG.iceServers } }));
+    NQAudio.media().then(m => this.ua.call(`sip:${out}@${CONFIG.domain}`, { ...m, pcConfig: { iceServers: CONFIG.iceServers } }))
+      .catch(e => {   // المكالمة مابدأتش خالص (مايك، أو الاتصال بالسنترال اتقفل في اللحظة دي) — ماتسيبش الشاشة معلّقة
+        NQDiag.add("call_bad", "start: " + ((e && (e.message || e.name)) || e), { dir: "out", num: out, ans: 0, dur: 0 });
+        try { if (window.Android) Android.onCallStateChanged(false); iosCall(false); } catch (x) {}
+        if (!this.session) show("scrDial");
+        $("dialErr").textContent = "المكالمة مابدأتش — جرّب تاني" + (/Media|Permission|NotAllowed|NotFound|NotReadable/i.test(String(e && (e.name || e.message))) ? " (اتأكد إن المايك متوصّل ومسموح)" : "");
+      });
   },
 
   answer() {
@@ -1876,6 +2005,7 @@ const NQPhone = {
         answered: !!this.callStart, duration: this.callStart ? Math.round((Date.now() - this.callStart) / 1000) : 0,
         cause: ev && ev.cause, name: this.callName || ""
       };
+      try { NQDiag.callEnd(s, info, ev); } catch (e) {}
       this.callName = "";
       this.session = null; this.muted = false; this.speaker = false;
       if (window.Android) { Android.onCallStateChanged(false); Android.setSpeaker(false); } else NQWeb.stopRing(); iosCall(false);
@@ -1902,7 +2032,7 @@ const NQPhone = {
     };
     s.on("ended", end); s.on("failed", end);
   },
-  _audio(pc) { pc.addEventListener("track", ev => { $("remoteAudio").srcObject = ev.streams[0]; }); },
+  _audio(pc) { pc.addEventListener("track", ev => { $("remoteAudio").srcObject = ev.streams[0]; }); try { NQDiag.watch(pc); } catch (e) {} },
   _err(t) { $("err").textContent = t || ""; },
   _reg(on) {
     $("regDot").classList.toggle("off", !on);
@@ -3395,6 +3525,7 @@ NQSettings.apply(NQSettings.load());
   try { $("cwPref").checked = !!NQPrefs.get("callWaiting", false); } catch (e) {}
 })();
 window.NQPhone = NQPhone;
+window.NQDiag = NQDiag; try { NQDiag.init(); } catch (e) {}
 </script>
 <script>/* 👁 إظهار / إخفاء كلمة السر في أي خانة باسورد */
 (function(){

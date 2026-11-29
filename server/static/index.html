@@ -528,6 +528,7 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
     <div class="tab" data-p="ins">🧭 المشاكل وأسباب عدم الشراء</div>
     <div class="tab" data-p="train">🏋️ خطط التدريب</div>
   </div></div>
+  <div class="tab" data-p="diag">🩺 صحة الأجهزة <span class="tcount" id="dgCount"></span></div>
   <div class="tab" data-p="set">⚙️ الإعدادات</div>
 </div>
 </div>
@@ -908,6 +909,17 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   </div>
   <div class="note" style="margin-bottom:14px">لما مندوب يحاول يتصل بعميل زميله كلّمه خلال مدة الحماية (من ⚙️ الإعدادات)، التطبيق بينبّهه، ولو أصرّ الطلب بيظهر هنا. <b>موافقة</b> = العميل يتنقل للمندوب الجديد ويتصل على طول، والأول ميقدرش. <b>رفض</b> = يفضل مع الأول، والجديد ميقدرش.</div>
   <div id="cfList"></div>
+</div>
+<div class="page" id="p-diag">
+  <div class="filters">
+    <div class="seg2" id="dgSeg"><button data-d="1" class="on">النهارده</button><button data-d="7">آخر 7 أيام</button><button data-d="30">آخر 30 يوم</button></div>
+    <button class="btn o sm" onclick="loadDiag()">⟳ تحديث</button>
+  </div>
+  <div class="note" style="margin-bottom:14px">كل تليفون (ويندوز، أندرويد، ويب) بيسجّل المشاكل اللي بتحصل عنده ويبعتها هنا كل دقيقتين: الفصل من السنترال، والتهنيج، والأخطاء، وجودة الصوت في كل مكالمة، وبلاغات الموظفين. الأجهزة اللي محتاجة متابعة بتظهر فوق. دوس على أي موظف عشان تشوف التفاصيل بالوقت.</div>
+  <div id="dgKpis" class="kpis"></div>
+  <div id="dgReports"></div>
+  <div class="card"><div class="tw"><table id="dgTbl"></table></div></div>
+  <div id="dgEvents"></div>
 </div>
 <div class="page" id="p-set">
   <div class="set-grid">
@@ -1384,6 +1396,58 @@ function renderReport(){
   <tr class="tot"><td></td><td></td><td class="r"><b>الإجمالي</b></td><td></td><td><b>${num(s.tot)}</b></td><td><b>${s.out}</b></td><td><b>${s.in}</b></td><td><b>${s.ans}</b></td><td><b>${s.no+s.rej}</b></td><td><b>${s.miss}</b></td><td><b>${s.rate}%</b></td><td><b>${fmt(s.talk)}</b></td><td><b>${ms(s.aht)}</b></td><td><b>${s.rec}</b></td></tr>`;
 }
 
+/* ===================== 🩺 صحة الأجهزة ===================== */
+let DG_DAYS=1, DG=null;
+document.querySelectorAll('#dgSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#dgSeg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');DG_DAYS=+b.dataset.d;loadDiag();});
+const DG_K={reg_fail:'فشل الدخول على السنترال',ws_down:'اتفصل من السنترال',ws_up:'رجع اتصل بالسنترال',reg:'اتسجّل على السنترال',unreg:'اتشال تسجيله',
+  call:'مكالمة',call_bad:'مكالمة فيها مشكلة',ice_fail:'الصوت مقدرش يوصل (ICE)',ice_drop:'الصوت اتقطع لحظيًا',js_err:'خطأ في البرنامج',freeze:'الصفحة هنّجت',
+  net_off:'النت فصل',net_on:'النت رجع',mic_err:'مشكلة في المايك',report:'📣 بلاغ من الموظف',sleep:'الجهاز نام',wake:'الجهاز صحي',
+  render_gone:'الشاشة وقعت واتفتحت تاني',unresponsive:'البرنامج علّق',responsive:'البرنامج رجع يستجيب',gpu_gone:'كارت الشاشة وقع',load_fail:'مقدرش يفتح الصفحة',
+  main_err:'خطأ في البرنامج الأساسي',mem_high:'الذاكرة عالية',reload:'البرنامج عمل إعادة تحميل',start:'البرنامج اشتغل'};
+function dgTime(t){try{return new Date(t).toLocaleString('ar-EG',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return t}}
+function dgScoreCls(s){return s>=85?'b-ans':s>=60?'b-no':'b-miss'}
+function dgMos(m){return m==null?'—':`<span class="badge ${m>=4?'b-ans':m>=3.5?'b-no':'b-miss'}">${m.toFixed(1)}</span>`}
+async function loadDiag(){
+  $('dgTbl').innerHTML='<tr><td class="muted c" style="padding:20px">بيحمّل…</td></tr>';
+  try{const r=await fetch(API_BASE+'/diag/summary?days='+DG_DAYS,{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'السيرفر محتاج تحديث':'HTTP '+r.status);DG=await r.json();}
+  catch(e){$('dgTbl').innerHTML=`<tr><td class="muted c" style="padding:20px">تعذّر التحميل: ${esc(e.message)}</td></tr>`;return}
+  const R=DG.rows, need=R.filter(x=>x.score<60).length, c=k=>R.reduce((a,x)=>a+(x.counts[k]||0),0);
+  const calls=R.reduce((a,x)=>a+x.calls,0), bad=R.reduce((a,x)=>a+x.badCalls,0);
+  $('dgCount').textContent=need||'';
+  $('dgKpis').innerHTML=`<div class="kpi"><div class="l">أجهزة بعتت بيانات</div><div class="v">${R.length}</div></div>
+    <div class="kpi ${need?'red':''}"><div class="l">محتاجة متابعة</div><div class="v">${need}</div></div>
+    <div class="kpi ${c('ws_down')+c('reg_fail')?'orange':''}"><div class="l">فصل من السنترال</div><div class="v">${c('ws_down')+c('reg_fail')}</div></div>
+    <div class="kpi ${c('unresponsive')+c('render_gone')+c('freeze')?'orange':''}"><div class="l">تهنيج / وقوع</div><div class="v">${c('unresponsive')+c('render_gone')+c('freeze')}</div></div>
+    <div class="kpi ${bad?'red':''}"><div class="l">مكالمات فيها مشكلة</div><div class="v">${bad}<small class="muted" style="font-size:13px"> / ${calls}</small></div></div>`;
+  $('dgReports').innerHTML=DG.reports.length?`<div class="card" style="margin-bottom:14px"><h3>📣 بلاغات الموظفين</h3>${DG.reports.map(r=>`<div style="padding:7px 0;border-bottom:1px solid var(--border)"><b>${esc(r.name||r.ext)}</b> <span class="muted">(${esc(r.ext)} · ${esc(r.app)} · ${esc(dgTime(r.t))})</span><div>${esc(r.m)||'<span class="muted">من غير وصف</span>'}</div></div>`).join('')}</div>`:'';
+  if(!R.length){$('dgTbl').innerHTML='<tr><td class="muted c" style="padding:24px">لسه مفيش بيانات — الأجهزة بتبعت أول ما الموظفين يفتحوا النسخة الجديدة من البرنامج</td></tr>';$('dgEvents').innerHTML='';return}
+  $('dgTbl').innerHTML=`<tr><th>الموظف</th><th class="c">الحالة</th><th>الأجهزة</th><th class="c">آخر ظهور</th><th class="c">فصل من السنترال</th><th class="c">تهنيج / وقوع</th><th class="c">أخطاء</th><th class="c">مكالمات بمشكلة</th><th class="c">جودة الصوت</th><th class="c">بلاغات</th></tr>`+
+    R.map(x=>{const k=x.counts;return `<tr style="cursor:pointer" onclick="dgOpen('${jsq(x.ext)}')"><td><b>${esc(x.name||'—')}</b> <span class="muted">${esc(x.ext)}</span></td>
+      <td class="c"><span class="badge ${dgScoreCls(x.score)}">${x.score}</span></td>
+      <td style="font-size:12px">${x.devices.map(d=>`${esc(d.kind)} <span class="muted">${esc(d.app)}</span>`).join('<br>')}</td>
+      <td class="c" style="font-size:12px">${esc(dgTime(x.last))}</td>
+      <td class="c">${(k.ws_down||0)+(k.reg_fail||0)||'—'}</td>
+      <td class="c">${(k.unresponsive||0)+(k.render_gone||0)+(k.freeze||0)+(k.gpu_gone||0)||'—'}</td>
+      <td class="c">${(k.js_err||0)+(k.main_err||0)+(k.mic_err||0)+(k.load_fail||0)||'—'}</td>
+      <td class="c">${x.badCalls?`${x.badCalls} / ${x.calls}`:x.calls?`0 / ${x.calls}`:'—'}</td>
+      <td class="c">${dgMos(x.mos)}</td><td class="c">${x.reports.length||'—'}</td></tr>`}).join('');
+  $('dgEvents').innerHTML='';
+}
+async function dgOpen(ext){
+  const x=(DG&&DG.rows||[]).find(r=>r.ext===ext)||{name:''};
+  $('dgEvents').innerHTML='<div class="card">بيحمّل…</div>';
+  let d;try{d=await (await fetch(`${API_BASE}/diag/events?ext=${encodeURIComponent(ext)}&days=${DG_DAYS}`,{cache:'no-store'})).json();}catch(e){$('dgEvents').innerHTML=`<div class="card">تعذّر: ${esc(e.message)}</div>`;return}
+  const det=e=>{const d=e.d||{},q=d.q||{},p=[];
+    if(e.k==='call'||e.k==='call_bad'){p.push(d.dir==='in'?'واردة':'صادرة');if(d.num)p.push(d.num);if(d.dur!=null)p.push(d.dur+' ث');if(q.mos!=null)p.push('جودة '+q.mos);if(q.rtt!=null)p.push('تأخير '+Math.round(q.rtt)+'ms');if(q.jit!=null)p.push('تذبذب '+Math.round(q.jit)+'ms');if(q.loss!=null)p.push('فقد '+q.loss+'%');if(q.relay)p.push('TURN');}
+    if(d.ms)p.push(Math.round(d.ms/1000)+' ث');if(d.code)p.push('كود '+d.code);if(d.reason)p.push(d.reason);if(d.down)p.push('كان مفصول '+Math.round(d.down/1000)+' ث');if(d.mb)p.push(d.mb+' MB');if(d.src&&d.line)p.push(d.src+':'+d.line);
+    return p.map(esc).join(' · ')};
+  const bad=new Set(['reg_fail','ws_down','call_bad','ice_fail','js_err','freeze','mic_err','render_gone','unresponsive','gpu_gone','load_fail','main_err','mem_high','report']);
+  $('dgEvents').innerHTML=`<div class="card" style="margin-top:14px"><h3>📋 تفاصيل ${esc(x.name||ext)} <span class="muted">(${esc(ext)}) — آخر ${d.events.length} حدث</span></h3>
+    <div class="tw" style="max-height:520px;overflow:auto"><table><tr><th>الوقت</th><th>الحدث</th><th>التفاصيل</th><th>الجهاز</th></tr>
+    ${d.events.map(e=>`<tr${bad.has(e.k)?' style="background:rgba(214,69,65,.07)"':''}><td style="white-space:nowrap;font-size:12px">${esc(dgTime(e.t))}</td><td><b>${esc(DG_K[e.k]||e.k)}</b>${e.m&&e.k!=='start'?`<div class="muted" style="font-size:12px">${esc(e.m)}</div>`:''}</td><td style="font-size:12px">${det(e)}</td><td class="muted" style="font-size:12px">${esc(e.app||'')}</td></tr>`).join('')}</table></div></div>`;
+  $('dgEvents').scrollIntoView({behavior:'smooth'});
+}
+
 /* ============ AI ANALYSIS ============ */
 function esc(t){return String(t??'').replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]))}
 function jsq(t){return String(t??'').replace(/[^A-Za-z0-9 ]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}   // قيمة نصية آمنة جوه onclick='...' (بتتحوّل لـ \uXXXX وبترجع لأصلها وقت التنفيذ)
@@ -1531,6 +1595,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   if(t.dataset.p==='set'&&ROLE==='admin')calStatus();
   if(t.dataset.p==='wai')waiLoad();
   if(t.dataset.p==='set')opLoad();
+  if(t.dataset.p==='diag')loadDiag();
 });
 loadConfig().then(()=>{fillSelects();refresh();initAI();}).catch(e=>{$('kpis').innerHTML=`<div class="kpi red"><div class="l">تعذّر تحميل الإعدادات</div><div class="s">${esc(e.message)}</div></div>`});
 // تحديث تلقائي كل دقيقة
@@ -1923,7 +1988,7 @@ let ROLE='admin';
   $('rpUser').textContent=w.name||w.user||''; if(w.role==='admin')$('whoBox').innerHTML=`👤 المدير: <b>${esc(w.user||'')}</b>`;
   if(w.role==='rep'){
     $('whoBox').innerHTML=`🙋 <b>${esc(w.name)}</b> <span class="muted">(تحويلة ${esc(w.ext)}${w.teamName?' · '+esc(w.teamName):''})</span>`;
-    document.querySelectorAll('.tab[data-p="set"]').forEach(t=>t.remove());
+    document.querySelectorAll('.tab[data-p="set"],.tab[data-p="diag"]').forEach(t=>t.remove());
     document.body.classList.add('leader','rep');
   }
   if(w.role==='leader'||w.role==='manager'){

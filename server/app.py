@@ -315,7 +315,7 @@ async def leader_scope(request, call_next):
     info = leader_info(user)
     if info:
         if info["role"] == "rep":   # المندوب: يقرا حاجته بس — من غير أي إعدادات أو تعديل
-            if (LEADER_DENY.match(path) or path.startswith(("/api/teams", "/api/logins", "/api/crm/settings"))) or \
+            if (LEADER_DENY.match(path) or path.startswith(("/api/teams", "/api/logins", "/api/crm/settings", "/api/diag"))) or \
                     (request.method != "GET" and path.startswith("/api/") and not path.startswith(REP_WRITE)):
                 return JSONResponse({"detail": "الصفحة دي للمدير بس"}, 403)
         elif LEADER_DENY.match(path) and (request.method != "GET" or path.startswith(("/api/logins", "/api/ops/smtp"))):
@@ -1399,6 +1399,10 @@ import goals as GOALS  # noqa: E402
 app.include_router(GOALS.router)
 import opening as OPENING  # noqa: E402
 app.include_router(OPENING.router)
+import diag as DIAG  # noqa: E402
+app.include_router(DIAG.router)
+DIAG.CTX.update(dir=DATA_DIR, tz=TZ, scope=lambda: SCOPE.get(), check_ext=lambda e, p: check_ext_password(e, p),
+                names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
 OPENING.CTX.update(dir=DATA_DIR, tz=TZ, calls=lambda a, b: unscoped(OPS.calls_c, a, b), scope=lambda: SCOPE.get())
 GOALS.CTX.update(dir=DATA_DIR, tz=TZ, calls=lambda a, b: unscoped(OPS.calls_c, a, b), scope=lambda: SCOPE.get(),
                  appointments=lambda: OPS.CTX["appointments"](), teams=_teams_file,

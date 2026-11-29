@@ -10,6 +10,7 @@ if (KIND === "phone") {
     callState: (on) => ipcRenderer.send("nq:call", !!on),
     version: () => ipcRenderer.sendSync("nq:version"),
     clip: () => { try { return clipboard.readText(); } catch (e) { return ""; } },
+    diag: (ev) => { try { ipcRenderer.send("nq:diag", ev); } catch (e) {} },
   });
 }
 

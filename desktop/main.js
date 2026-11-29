@@ -57,14 +57,55 @@ function bundledPhone() {
   });
 }
 
-// ---------- ثبات وحماية من الأعطال ----------
-function logErr(m) { try { require("fs").appendFileSync(path.join(app.getPath("userData"), "nq-errors.log"), new Date().toISOString() + " " + m + "\n"); } catch (e) {} }
-process.on("uncaughtException", e => logErr("uncaught " + (e && e.stack || e)));
-process.on("unhandledRejection", e => logErr("rejection " + (e && e.stack || e)));
+// ---------- ثبات وحماية من الأعطال + سجل الأعطال ----------
+// كل حدث بيتكتب في %APPDATA%\NQ Phone\logs\YYYY-MM-DD.jsonl (آخر 14 يوم)، وبيتبعت لصفحة التليفون
+// اللي بتبعته للسيرفر (لوحة «🩺 صحة الأجهزة»). من قايمة الأيقونة: «فتح فولدر السجلات» و«بلّغ عن مشكلة».
+const LOG_DIR = () => path.join(app.getPath("userData"), "logs");
+function writeLog(ev) {
+  try { fs.mkdirSync(LOG_DIR(), { recursive: true });
+    fs.appendFileSync(path.join(LOG_DIR(), new Date().toISOString().slice(0, 10) + ".jsonl"), JSON.stringify(ev) + "\n"); } catch (e) {}
+}
+function pruneLogs() {
+  try { const cut = Date.now() - 14 * 864e5;
+    fs.readdirSync(LOG_DIR()).forEach(f => { const p = path.join(LOG_DIR(), f); try { if (fs.statSync(p).mtimeMs < cut) fs.unlinkSync(p); } catch (e) {} }); } catch (e) {}
+}
+const pendingDiag = [];
+// حدث من البرنامج نفسه (مش من الصفحة): يتكتب في الملف ويتبعت للصفحة عشان يوصل للسيرفر
+function diag(k, m, d) {
+  const ev = { t: new Date().toISOString(), k, m: m ? String(m).slice(0, 300) : "", d: Object.assign({ src: "win" }, d || {}) };
+  writeLog(ev); pendingDiag.push(ev); if (pendingDiag.length > 200) pendingDiag.splice(0, pendingDiag.length - 200);
+  diagToPage();
+}
+function diagToPage() {
+  const wc = phoneV && phoneV.webContents;
+  if (!pendingDiag.length || !wc || wc.isDestroyed() || wc.isLoading() || wc._nqHung) return;
+  const evs = pendingDiag.splice(0);
+  wc.executeJavaScript(`try{if(window.NQDiag){${JSON.stringify(evs)}.forEach(e=>NQDiag.add(e.k,e.m,e.d,1));true}else false}catch(e){false}`)
+    .then(ok => { if (!ok) pendingDiag.unshift(...evs); }).catch(() => pendingDiag.unshift(...evs));
+}
+function logErr(m) { diag("main_err", m); }
+process.on("uncaughtException", e => logErr(String(e && e.stack || e).slice(0, 300)));
+process.on("unhandledRejection", e => logErr(String(e && e.stack || e).slice(0, 300)));
 app.whenReady().then(() => {
+  pruneLogs();
+  diag("start", "Win " + app.getVersion(), { os: os.release(), ram: Math.round(os.totalmem() / 1048576), cpu: (os.cpus()[0] || {}).model || "" });
   const kick = () => [phoneV, dashV].forEach(v => { try { if (v && !v.webContents.isDestroyed()) v.webContents.executeJavaScript("try{window.dispatchEvent(new Event('online'));if(window.NQPhone&&NQPhone.ua&&!NQPhone.ua.isConnected())NQPhone.ua.start();}catch(e){}"); } catch (e) {} });
-  try { powerMonitor.on("resume", () => setTimeout(kick, 3000)); powerMonitor.on("unlock-screen", () => setTimeout(kick, 1500)); } catch (e) {}
+  try {
+    powerMonitor.on("suspend", () => diag("sleep"));
+    powerMonitor.on("resume", () => { diag("wake"); setTimeout(kick, 3000); });
+    powerMonitor.on("lock-screen", () => writeLog({ t: new Date().toISOString(), k: "lock" }));
+    powerMonitor.on("unlock-screen", () => { writeLog({ t: new Date().toISOString(), k: "unlock" }); setTimeout(kick, 1500); });
+  } catch (e) {}
   setInterval(kick, 60000);
+  // كارت الشاشة / خدمة الصوت وقعت
+  app.on("child-process-gone", (e, d) => { if (d && d.reason !== "clean-exit") diag(d.type === "GPU" ? "gpu_gone" : "render_gone", d.type + " " + d.reason, { code: d.exitCode || 0 }); });
+  // الذاكرة كل 10 دقايق في الملف بس، ولو عالية جدًا تتبعت
+  setInterval(() => {
+    try { const mb = Math.round(app.getAppMetrics().reduce((a, x) => a + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024);
+      writeLog({ t: new Date().toISOString(), k: "mem", d: { mb } });
+      if (mb > 1500) diag("mem_high", "", { mb }); } catch (e) {}
+  }, 600000);
+  setInterval(diagToPage, 15000);
 });
 
 // ---------- الشباك والـ views ----------
@@ -79,13 +120,28 @@ function mkView(url, kind) {
   wc.on("will-navigate", (e, u) => { try { const x = new URL(u); if (x.host !== HOST && /^https?:$/.test(x.protocol)) { e.preventDefault(); shell.openExternal(u); } } catch (z) {} });
   wc.on("did-fail-load", (e, code, desc, u, isMain) => {
     if (!isMain || code === -3) return;
+    diag("load_fail", kind + " " + desc, { code });
     wc.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
       `<html dir="rtl"><body style="font-family:Segoe UI,Tahoma;text-align:center;padding:90px 20px;color:#47516b;background:#f2f4f9"><div style="font-size:52px">📡</div><h2>مش قادر يوصل للسيرفر</h2><p style="opacity:.7">بيحاول تاني لوحده…</p></body></html>`));
     setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(url); }, 5000);
   });
   // لو الصفحة وقعت أو علقت: نرجّعها لوحدها من غير ما الموظف يعمل حاجة
-  wc.on("render-process-gone", (e, d) => { logErr("render-gone " + (d && d.reason)); if (!wc.isDestroyed()) setTimeout(() => { try { wc.reload(); } catch (z) {} }, 800); });
-  wc.on("unresponsive", () => { logErr("unresponsive"); setTimeout(() => { try { if (!wc.isDestroyed()) wc.reload(); } catch (z) {} }, 8000); });
+  wc.on("render-process-gone", (e, d) => { diag("render_gone", kind + " " + (d && d.reason), { code: (d && d.exitCode) || 0, call: callActive ? 1 : 0 });
+    if (!wc.isDestroyed()) setTimeout(() => { try { wc.reload(); } catch (z) {} }, 800); });
+  // علقت: نستنى 20 ثانية. لو رجعت لوحدها خلاص. ولو في مكالمة شغالة مانعملش reload أبدًا (كان بيقطع المكالمة).
+  wc.on("unresponsive", () => {
+    wc._nqHung = Date.now(); diag("unresponsive", kind, { call: kind === "phone" && callActive ? 1 : 0 });
+    clearTimeout(wc._nqHangT);
+    const check = () => {
+      if (wc.isDestroyed() || !wc._nqHung) return;
+      if (kind === "phone" && callActive) { wc._nqHangT = setTimeout(check, 10000); return; }
+      diag("reload", kind + " after hang " + Math.round((Date.now() - wc._nqHung) / 1000) + "s");
+      wc._nqHung = 0; try { wc.reload(); } catch (z) {}
+    };
+    wc._nqHangT = setTimeout(check, 20000);
+  });
+  wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
+  if (kind === "phone") wc.on("did-finish-load", () => setTimeout(diagToPage, 3000));
   hotkeys(wc);
   wc.on("dom-ready", () => { applyThemeTo(v); layout(); });
   wc.loadURL(url);
@@ -158,6 +214,9 @@ function createTray() {
     { label: "افتح لوحة التحكم", click: () => { setSection("dash"); showWin(); } },
     { label: "إعادة تحميل", click: () => { phoneV && phoneV.webContents.reload(); dashV && dashV.webContents.reload(); } },
     { type: "separator" },
+    { label: "📣 بلّغ عن مشكلة", click: () => { setSection("phone"); showWin(); try { phoneV.webContents.executeJavaScript("try{NQDiag.openReport()}catch(e){}"); } catch (e) {} } },
+    { label: "📂 فتح فولدر السجلات", click: () => { try { fs.mkdirSync(LOG_DIR(), { recursive: true }); } catch (e) {} shell.openPath(LOG_DIR()); } },
+    { type: "separator" },
     { label: "يشتغل مع تشغيل الويندوز", type: "checkbox", checked: app.getLoginItemSettings().openAtLogin, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked, args: ["--hidden"] }) },
     { type: "separator" },
     { label: "خروج", click: () => { quitting = true; app.quit(); } },
@@ -212,6 +271,7 @@ ipcMain.on("view:creds", (e, c) => { noAuto = false; setTimeout(() => dashLogin(
 ipcMain.on("nq:ring", () => { setSection("phone"); showWin(); if (win) { win.setAlwaysOnTop(true); win.flashFrame(true); setTimeout(() => win && win.setAlwaysOnTop(false), 3000); } });
 ipcMain.on("nq:call", (e, on) => { if (win) { win.flashFrame(false); tray && tray.setToolTip(on ? "NQ Phone — في مكالمة" : "NQ Phone — متصل بالسنترال"); } });
 ipcMain.on("nq:version", (e) => { e.returnValue = app.getVersion(); });
+ipcMain.on("nq:diag", (e, ev) => { if (ev && typeof ev === "object" && typeof ev.k === "string") writeLog({ t: String(ev.t || new Date().toISOString()).slice(0, 30), k: ev.k.slice(0, 20), m: String(ev.m || "").slice(0, 300), d: ev.d, from: "page" }); });
 
 // ---------- التحديث من جوه البرنامج ----------
 // بترفع على GitHub Release ملفين بس: latest.json + ملف الـ Setup. كل موظف بيظهرله زرار "تحديث" وبيدوس عليه وخلاص.
