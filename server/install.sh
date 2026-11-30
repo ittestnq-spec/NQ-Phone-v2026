@@ -8,7 +8,7 @@ APP=/opt/nq-calls
 CONF=/etc/nq-calls
 DATA=/var/lib/nq-calls
 # اسم السيرفر: NQ_HOST في /etc/nq-calls/env (لو اتنقلنا لدومين الشركة) وإلا الاسم الحالي
-HOST=${NQ_HOST:-$(grep -s '^NQ_HOST=' /etc/nq-calls/env | tail -1 | cut -d= -f2-)}
+HOST=${NQ_HOST:-$(grep -s '^NQ_HOST=' /etc/nq-calls/env | tail -1 | cut -d= -f2- || true)}
 HOST=${HOST:-3.89.245.93.sslip.io}
 RUN_USER=asterisk
 
@@ -242,8 +242,8 @@ cat > /usr/local/bin/nq-update <<'UPD'
 #!/bin/bash
 set -e
 ENVF=/etc/nq-calls/env
-REPO=$(grep -s '^NQ_UPDATE_REPO=' "$ENVF" | tail -1 | cut -d= -f2-); REF=$(grep -s '^NQ_UPDATE_REF=' "$ENVF" | tail -1 | cut -d= -f2-)
-TOK=$(grep -s '^NQ_UPDATE_TOKEN=' "$ENVF" | tail -1 | cut -d= -f2-)
+REPO=$(grep -s '^NQ_UPDATE_REPO=' "$ENVF" | tail -1 | cut -d= -f2- || true); REF=$(grep -s '^NQ_UPDATE_REF=' "$ENVF" | tail -1 | cut -d= -f2- || true)
+TOK=$(grep -s '^NQ_UPDATE_TOKEN=' "$ENVF" | tail -1 | cut -d= -f2- || true)
 REPO=${REPO:-https://github.com/ittestnq-spec/NQ-Phone-v2026}
 AUTH=(); [[ -n "$TOK" ]] && AUTH=(-c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$TOK" | base64 -w0)")
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
@@ -351,13 +351,13 @@ set -e
 F=/etc/nq-calls/env
 setv() { local n=$1 v=$2; grep -v "^$n=" "$F" > "$F.tmp" || true; printf '%s=%s\n' "$n" "$v" >> "$F.tmp"; cat "$F.tmp" > "$F"; rm -f "$F.tmp"; }
 if [[ "${1:-}" == update ]]; then
-  CUR=$(grep -s '^NQ_UPDATE_REPO=' "$F" | tail -1 | cut -d= -f2-)
+  CUR=$(grep -s '^NQ_UPDATE_REPO=' "$F" | tail -1 | cut -d= -f2- || true)
   read -rp "رابط الريبو [${CUR:-https://github.com/ittestnq-spec/NQ-Phone-v2026}]: " R
   R=${R:-${CUR:-https://github.com/ittestnq-spec/NQ-Phone-v2026}}
   read -rsp "توكن قراءة GitHub (سيبه فاضي لو الريبو Public — مش هيظهر وانت بتلصقه): " T; echo
   T=$(printf '%s' "$T" | tr -d '[:space:]')
   setv NQ_UPDATE_REPO "$R"; [[ -n "$T" ]] && setv NQ_UPDATE_TOKEN "$T"
-  TOK=$(grep -s '^NQ_UPDATE_TOKEN=' "$F" | tail -1 | cut -d= -f2-)
+  TOK=$(grep -s '^NQ_UPDATE_TOKEN=' "$F" | tail -1 | cut -d= -f2- || true)
   AUTH=(); [[ -n "$TOK" ]] && AUTH=(-c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$TOK" | base64 -w0)")
   if GIT_TERMINAL_PROMPT=0 git "${AUTH[@]}" ls-remote -q "$R" HEAD >/dev/null 2>&1; then echo "✔ السيرفر شايف الريبو — sudo nq-update هيتحدّث منه"; else echo "✖ السيرفر مش قادر يوصل للريبو — لو Private حط توكن صح"; exit 1; fi
   exit 0
@@ -422,16 +422,16 @@ PY
   exit 0
 fi
 if [[ "${1:-}" == whatsapp-token ]]; then   # تجديد التوكن بس (الأرقام زي ما هي)
-  PID=$(grep -s '^NQ_WA_PHONE_ID=' "$F" | cut -d= -f2-); [[ -n "$PID" ]] || { echo "✖ واتساب مش متربط — استخدم: sudo nq-setkey whatsapp"; exit 1; }
+  PID=$(grep -s '^NQ_WA_PHONE_ID=' "$F" | cut -d= -f2- || true); [[ -n "$PID" ]] || { echo "✖ واتساب مش متربط — استخدم: sudo nq-setkey whatsapp"; exit 1; }
   read -rsp "التوكن الدائم (System User — Never expire): " TOK; echo
   TOK=$(printf '%s' "$TOK" | tr -d '[:space:]'); [[ -n "$TOK" ]] || { echo "✖ اتلغى"; exit 1; }
   R=$(curl -s "https://graph.facebook.com/${NQ_WA_GRAPH_VERSION:-v25.0}/$PID?fields=display_phone_number,verified_name" -H "Authorization: Bearer $TOK")
   echo "$R" | grep -q display_phone_number || { echo "✖ Meta رفض التوكن: $R"; exit 1; }
   setv NQ_WA_TOKEN "$TOK"; systemctl restart nq-calls
-  WABA=$(grep -s '^NQ_WA_WABA_ID=' "$F" | cut -d= -f2-)
+  WABA=$(grep -s '^NQ_WA_WABA_ID=' "$F" | cut -d= -f2- || true)
   [[ -n "$WABA" ]] && curl -s -X POST "https://graph.facebook.com/${NQ_WA_GRAPH_VERSION:-v25.0}/$WABA/subscribed_apps" -H "Authorization: Bearer $TOK" >/dev/null
   echo "✔ التوكن اتجدد — متربط بالرقم: $(echo "$R" | python3 -c 'import json,sys;j=json.load(sys.stdin);print(j.get("display_phone_number"),"—",j.get("verified_name"))')"
-  echo "✔ اشتركنا في الرسايل الواردة. Verify token للـ webhook: $(grep -s '^NQ_WA_VERIFY=' "$F" | cut -d= -f2-)"
+  echo "✔ اشتركنا في الرسايل الواردة. Verify token للـ webhook: $(grep -s '^NQ_WA_VERIFY=' "$F" | cut -d= -f2- || true)"
   exit 0
 fi
 if [[ "${1:-}" == whatsapp ]]; then
@@ -442,11 +442,11 @@ if [[ "${1:-}" == whatsapp ]]; then
   TOK=$(printf '%s' "$TOK" | tr -d '[:space:]'); SEC=$(printf '%s' "$SEC" | tr -d '[:space:]')
   [[ -n "$PID" && -n "$TOK" ]] || { echo "✖ ناقص بيانات"; exit 1; }
   if [[ -z "$SEC" ]]; then
-    SEC=$(grep -s '^NQ_WA_APP_SECRET=' "$F" | cut -d= -f2-)
+    SEC=$(grep -s '^NQ_WA_APP_SECRET=' "$F" | cut -d= -f2- || true)
     [[ -n "$SEC" ]] && echo "(هنستخدم الـ App secret المتسجّل قبل كده)" || { echo "✖ الـ App secret إجباري — من غيره رسايل العملاء هتترفض"; exit 1; }
   fi
   [[ "$SEC" =~ ^[0-9a-fA-F]{32}$ ]] || echo "⚠ الـ App secret عادةً 32 حرف/رقم (hex) — اتأكد إنك نسخته صح"
-  VER=$(grep -s '^NQ_WA_VERIFY=' "$F" | cut -d= -f2-); [[ -n "$VER" ]] || VER=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))")
+  VER=$(grep -s '^NQ_WA_VERIFY=' "$F" | cut -d= -f2- || true); [[ -n "$VER" ]] || VER=$(python3 -c "import secrets;print(secrets.token_urlsafe(18))")
   setv NQ_WA_PHONE_ID "$PID"; setv NQ_WA_WABA_ID "$WABA"; setv NQ_WA_TOKEN "$TOK"; setv NQ_WA_VERIFY "$VER"
   setv NQ_WA_APP_SECRET "$SEC"
   systemctl restart nq-calls
@@ -457,7 +457,7 @@ if [[ "${1:-}" == whatsapp ]]; then
     echo "$S" | grep -q '"success":true' && echo "✔ اشتركنا في الرسايل الواردة للـ WABA" || echo "⚠ الاشتراك في الرسايل مانجحش: $S (جرّب 🔧 من اللوحة)"
   fi
   echo; echo "دلوقتي في Meta ← WhatsApp ← Configuration ← Webhook ← Edit:"
-  H=$(grep -s '^NQ_HOST=' "$F" | cut -d= -f2-); [[ -n "$H" ]] || H="$(curl -s -m 3 http://169.254.169.254/latest/meta-data/public-ipv4 || hostname -I | cut -d' ' -f1).sslip.io"
+  H=$(grep -s '^NQ_HOST=' "$F" | cut -d= -f2- || true); [[ -n "$H" ]] || H="$(curl -s -m 3 http://169.254.169.254/latest/meta-data/public-ipv4 || hostname -I | cut -d' ' -f1).sslip.io"
   echo "   Callback URL:  https://$H/calls-app/wa-hook"
   echo "   Verify token:  $VER"
   echo "   وبعدها اعمل Subscribe على: messages"
@@ -503,7 +503,7 @@ if [[ "${1:-}" == google ]]; then
   else
     pkill -f "rclone authorize" 2>/dev/null || true; LOG=$(mktemp)
     rclone authorize drive --auth-no-open-browser >"$LOG" 2>&1 & RP=$!
-    for i in $(seq 1 20); do LOCAL=$(grep -o 'http://127.0.0.1:53682/auth[^ ]*' "$LOG" | head -1); [[ -n "$LOCAL" ]] && break; sleep 0.5; done
+    for i in $(seq 1 20); do LOCAL=$(grep -o 'http://127.0.0.1:53682/auth[^ ]*' "$LOG" | head -1 || true); [[ -n "$LOCAL" ]] && break; sleep 0.5; done
     GURL=$( [[ -n "$LOCAL" ]] && curl -s --noproxy '*' -o /dev/null -w '%{redirect_url}' "$LOCAL" )
     [[ -n "$GURL" ]] || { kill $RP 2>/dev/null; echo "✖ rclone مش راضي يبدأ: $(tail -c 300 "$LOG")"; exit 1; }
     echo; echo "① انسخ الرابط ده وافتحه في متصفح الموبايل:"; echo; echo "$GURL"; echo
