@@ -219,10 +219,29 @@ function setTheme(t) {
   try { dashV && dashV.webContents.executeJavaScript("try{window.refresh&&refresh()}catch(e){}").catch(() => {}); } catch (e) {}
 }
 
+/* حجمين بس للشاشة (صغير / كبير) — مش بيتكبّر ويتصغّر بالماوس عشان الشكل يفضل مظبوط */
+const SIZES = { small: { w: 1180, h: 720 }, large: { w: 1440, h: 880 } };
+let winSize = "small";
+function fitSize(k) {
+  const { screen } = require("electron");
+  const wa = (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
+  const z = SIZES[k] || SIZES.small;
+  return { width: Math.min(z.w, wa.width), height: Math.min(z.h, wa.height), wa };
+}
+function setWinSize(k, save = true) {
+  winSize = k === "large" ? "large" : "small"; if (save) writeCfg({ size: winSize });
+  if (!win) return;
+  const { width, height, wa } = fitSize(winSize), b = win.getBounds();
+  let x = Math.round(b.x + (b.width - width) / 2), y = Math.round(b.y + (b.height - height) / 2);
+  x = Math.max(wa.x, Math.min(x, wa.x + wa.width - width)); y = Math.max(wa.y, Math.min(y, wa.y + wa.height - height));
+  win.setResizable(true); win.setMinimumSize(1, 1); win.setBounds({ x, y, width, height }); win.setMinimumSize(width, height); win.setMaximumSize(width, height); win.setResizable(false);
+  layout(); send("shell:size", winSize);
+}
+
 function createWin() {
   const cfg = readCfg(); theme = cfg.theme === "dark" ? "dark" : "light"; section = cfg.section === "dash" ? "dash" : "phone";
   win = new BrowserWindow({
-    width: 1040, height: 760, minWidth: 880, minHeight: 600, title: "NQ Phone",
+    width: 1180, height: 720, resizable: false, maximizable: false, fullscreenable: false, title: "NQ Phone",
     icon: path.join(__dirname, "assets", "icon.png"), autoHideMenuBar: true, backgroundColor: theme === "dark" ? "#0B1522" : "#F4F6F8",
     titleBarStyle: "hidden", titleBarOverlay: ovlOpts(),
     webPreferences: { preload: path.join(__dirname, "preload-shell.js"), contextIsolation: true, backgroundThrottling: false },
@@ -230,7 +249,8 @@ function createWin() {
   win.loadFile(path.join(__dirname, "shell", "index.html")); hotkeys(win.webContents);
   phoneV = mkView(PHONE_URL, "phone"); dashV = mkView(DASH_URL, "dash");
   win.on("resize", layout); win.on("maximize", layout); win.on("unmaximize", layout);
-  win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); });
+  setWinSize(cfg.size === "large" ? "large" : "small", false);
+  win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); send("shell:size", winSize); });
   win.on("close", (e) => {
     if (!quitting) {
       e.preventDefault(); win.hide();
@@ -290,6 +310,7 @@ ipcMain.on("shell:dial", (e, n) => {
   phoneV.webContents.executeJavaScript(`try{show('scrDial');document.getElementById('dialNum').textContent=${JSON.stringify(num)};NQPhone.call(${JSON.stringify(num)})}catch(e){}`).catch(() => {});
 });
 ipcMain.on("shell:theme", (e, t) => setTheme(t));
+ipcMain.on("shell:size", (e, k) => setWinSize(k === "toggle" ? (winSize === "large" ? "small" : "large") : k));
 ipcMain.on("shell:nav", (e, o) => {
   setSection(o.view); const v = o.view === "dash" ? dashV : phoneV;
   if (v && o.id) v.webContents.send("nq:nav", o.id);

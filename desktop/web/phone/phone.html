@@ -1042,6 +1042,30 @@ html[data-v2][data-v2][data-v2] body #scrChat .ch-send svg { width:20px; height:
 @media (min-width:600px) { html[data-v2][data-v2][data-v2] body.web #tabbar.tabbar { left:calc(50% - 208px) !important; right:calc(50% - 208px) !important; bottom:28px !important; } }
 @media (max-height:820px) { html[data-v2][data-v2][data-v2] body .screen.callscr .avatar { width:80px !important; height:80px !important; margin-top:18px !important; font-size:30px !important; } html[data-v2][data-v2][data-v2] body .screen.callscr .ctrls { gap:12px 0 !important; } html[data-v2][data-v2][data-v2] body .screen.callscr .ctrl b { width:58px !important; height:58px !important; } html[data-v2][data-v2][data-v2] body .screen.callscr .round.red { margin-top:18px !important; } html[data-v2][data-v2][data-v2] body .screen.callscr #cState.clock { font-size:32px !important; } }
 @media (min-width:700px) { html[data-v2][data-v2][data-v2][data-nq] body #scrNote, html[data-v2][data-v2][data-v2][data-nq] body #scrTodo, html[data-v2][data-v2][data-v2][data-nq] body #scrFiles, html[data-v2][data-v2][data-v2][data-nq] body #scrPerf, html[data-v2][data-v2][data-v2][data-nq] body #scrQR { padding-left:calc(50% - 360px) !important; padding-right:calc(50% - 360px) !important; } html[data-v2][data-v2][data-v2][data-nq] body #scrNote .v-notebar { left:calc(50% - 360px) !important; right:calc(50% - 360px) !important; border:1px solid var(--v-ln) !important; border-radius:16px 16px 0 0; } }
+html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr .cnote { display:block !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr #cNoteBtn { display:none !important; }
+@media (min-width:900px) and (max-height:700px) { html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr { padding-top:44px !important; padding-bottom:40px !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr .avatar { width:72px !important; height:72px !important; margin-top:16px !important; font-size:28px !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr .who-name.big { font-size:24px !important; margin-top:10px !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr #cState.clock { font-size:32px !important; margin-top:8px !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr .ctrls { gap:10px 24px !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr .ctrl b { width:52px !important; height:52px !important; } html[data-v2][data-v2][data-v2][data-nq] body .screen.callscr .round.red { width:62px !important; height:62px !important; margin-top:14px !important; } }
+#vBackCall { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:10px; height:40px; padding:0 16px; border:0; border-radius:20px; background:#1FA36C; color:#fff; font:inherit; font-size:13.5px; box-shadow:0 8px 24px -8px rgba(15,27,45,.45); cursor:pointer; max-width:calc(100% - 24px); }
+#vBackCall[hidden] { display:none; } #vBackCall i { width:8px; height:8px; border-radius:50%; background:#fff; animation:vbc 1.2s infinite; } @keyframes vbc { 50% { opacity:.3; } }
+#vBackCall span { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; min-width:0; } #vBackCall > * { flex-shrink:0; } #vBackCall > span { flex-shrink:1; } #vBackCall b { font-weight:500; direction:ltr; } #vBackCall em { white-space:nowrap; font-style:normal; opacity:.9; border-inline-start:1px solid rgba(255,255,255,.4); padding-inline-start:10px; }
+body.tabs #vBackCall { top:auto; bottom:calc(92px + env(safe-area-inset-bottom)); }
+html[data-v2][data-v2][data-v2] body .v-outs { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+html[data-v2][data-v2][data-v2] body .v-out { height:46px; border-radius:12px; border:1px solid var(--v-ln); background:var(--v-sf); color:var(--v-tx); font:inherit; font-size:14px; text-align:right; padding:0 14px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-v2][data-v2][data-v2] body .v-out.on { border-color:var(--v-pri); background:var(--v-ps); color:var(--v-prd); font-weight:600; }
+.v-vol { display:flex; align-items:center; gap:10px; margin-top:12px; font-size:13.5px; } .v-vol span { width:130px; flex-shrink:0; } .v-vol input { flex:1; accent-color:#13898C; } .v-vol b { width:44px; text-align:left; font-weight:600; direction:ltr; }
+.v-tips { margin-top:12px; font-size:12px; line-height:1.7; color:var(--muted); background:rgba(19,137,140,.07); border-radius:10px; padding:8px 10px; }
+#audCard select { width:100%; margin-top:4px; }
+html[data-v2][data-v2][data-v2] body .screen.callscr .heldchip { display:none; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center; background:rgba(255,255,255,.08) !important; color:#DCE4EE !important; border:0 !important; border-radius:14px !important; padding:8px 10px !important; margin-top:12px !important; font-size:13px; flex-shrink:0; }
+html[data-v2][data-v2][data-v2] body .screen.callscr .heldchip.on { display:flex !important; }
+html[data-v2][data-v2][data-v2] body .screen.callscr .heldchip span { cursor:pointer; }
+html[data-v2][data-v2][data-v2] body .v-merge { height:32px; padding:0 12px; border-radius:16px; border:0; background:#3FC1C4; color:#08111C; font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+html[data-v2][data-v2][data-v2] body .v-conf { display:flex; align-items:center; gap:10px; margin-top:12px; padding:8px 12px; border-radius:14px; background:rgba(124,240,192,.14); color:#7CF0C0; font-size:13px; flex-shrink:0; }
+html[data-v2][data-v2][data-v2] body .v-conf[hidden] { display:none; }
+html[data-v2][data-v2][data-v2] body .v-conf button { white-space:nowrap; flex-shrink:0; height:28px; padding:0 10px; border-radius:14px; border:1px solid rgba(124,240,192,.4); background:none; color:inherit; font:inherit; font-size:12px; cursor:pointer; }
+/* الموبايل: 8 أزرار (فيهم «مكالمة تانية» للمكالمة الجماعية و«واتساب») في 4 أعمدة */
+html[data-v2][data-v2][data-v2] body .screen.callscr .ctrls { grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:14px 0 !important; }
+html[data-v2][data-v2][data-v2] body .screen.callscr .ctrl.v-desk { display:flex !important; }
+html[data-v2][data-v2][data-v2] body .screen.callscr .ctrl { font-size:12px !important; gap:6px !important; }
+html[data-v2][data-v2][data-v2] body .screen.callscr .ctrl b { width:56px !important; height:56px !important; }
 /* ---- الويندوز ---- */
 html[data-v2][data-v2][data-v2][data-nq] body #scrDial.on { display:grid !important; grid-template-columns:400px minmax(0,1fr); grid-auto-rows:min-content; gap:24px !important; padding:24px !important; align-content:start; align-items:start; justify-content:stretch; overflow:auto; }
 html[data-v2][data-v2][data-v2][data-nq] body #scrDial > * { grid-column:auto; }
@@ -1129,6 +1153,18 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
     <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="cwPref" style="width:auto;margin-top:4px" onchange="NQPrefs.set('callWaiting',this.checked)">
       <span><b>انتظار المكالمات</b><br><span style="color:var(--muted);font-size:12px">مقفول: لو حد اتصل وانت في مكالمة ميرنش عندك — ياخد مشغول ويتسجل في السجل. مفتوح: يظهرلك شريط صغير وتختار (ترد وتخلي اللي معاك انتظار / ترفض). المكالمة اللي معاك عمرها ما تتقطع.</span></span></label>
   </div>
+  <div id="audCard" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px">
+    <b>جودة الصوت</b><small style="display:block;color:var(--muted);font-size:12px">لو العميل بيقولك صوتك بعيد، أو انت سامعه واطي — ظبّط من هنا وجرّب بمكالمة الصدى</small>
+    <div class="switch" style="margin-top:8px">
+      <div><b>تنقية الصوت المتقدمة</b><small>إلغاء دوشة الغرفة والكيبورد والصدى وتثبيت مستوى صوتك — بتسمّع العميل صوتك نضيف (بتطبّق من المكالمة الجاية)</small></div>
+      <label class="tg"><input type="checkbox" id="audioPro" onchange="NQPrefs.set('audioPro', this.checked)"><span></span></label>
+    </div>
+    <label class="v-vol"><span>علوّ صوتك عند العميل</span><input type="range" id="micGainR" min="1" max="2.5" step="0.1" oninput="NQAudio.setMic(+this.value);this.nextElementSibling.textContent=Math.round(this.value*100)+'%'"><b id="micGainV"></b></label>
+    <label class="v-vol"><span>علوّ صوت العميل عندك</span><input type="range" id="rxGainR" min="1" max="3" step="0.1" oninput="NQAudio.setRx(+this.value);this.nextElementSibling.textContent=Math.round(this.value*100)+'%'"><b id="rxGainV"></b></label>
+    <label class="lbl">الميكروفون</label><select id="micSel" onchange="NQPrefs.set('micId', this.value); toast('هيتطبّق من المكالمة الجاية')"></select>
+    <label class="lbl web-dev">الصوت يطلع من</label><select id="outSel" class="web-dev" onchange="NQPhone.setSink(this.value, this.options[this.selectedIndex].text)"></select>
+    <div class="v-tips">أحسن جودة: سماعة رأس بمايك (سلك أو USB) بدل مايك اللابتوب · المايك قريب من بقك · اقفل «تنقية الصوت المتقدمة» لو صوتك بيتقطّع · جرّب بزرار «جرّب صوتك» تحت</div>
+  </div>
   <div class="v-lbl">بعد المكالمة</div>
   <div id="keepCard" style="display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px"></div>
   <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px">
@@ -1139,10 +1175,6 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
     <div class="switch">
       <div><b>تسجيل المكالمات الواردة كمان</b><small>اسأل بعد المكالمات الواردة مش الصادرة بس</small></div>
       <label class="tg"><input type="checkbox" id="crmIn" onchange="NQPrefs.set('crmIn', this.checked)"><span></span></label>
-    </div>
-    <div class="switch">
-      <div><b>تنقية الصوت المتقدمة</b><small>إلغاء دوشة الغرفة والكيبورد والصدى وتثبيت مستوى صوتك — بتسمّع العميل صوتك نضيف (بتطبّق من المكالمة الجاية)</small></div>
-      <label class="tg"><input type="checkbox" id="audioPro" onchange="NQPrefs.set('audioPro', this.checked)"><span></span></label>
     </div>
   </div>
   <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px">
@@ -1236,7 +1268,8 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
   <div id="cState" class="sub">جاري الاتصال…</div>
   <div class="v-qual" id="cQual" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h2M7 20v-4M12 20v-8M17 20V8M22 20V4"/></svg><span></span></div>
   <div class="micwrap" id="micWrap"><div class="micbars" id="micBars"></div><small>🎧 تنقية الصوت شغالة — صوتك بيوصل نضيف</small></div>
-  <div class="heldchip" id="heldChip" onclick="NQPhone.swap()" title="بدّل بين المكالمتين">⏸ مكالمة معلّقة: <b id="heldNum"></b> · اضغط للتبديل</div>
+  <div class="heldchip" id="heldChip"><span onclick="NQPhone.swap()" title="بدّل بين المكالمتين">معلّق: <b id="heldNum"></b> · بدّل</span><button class="v-merge" onclick="NQPhone.merge()" title="العميل والزميل يسمعوا بعض وانت معاهم">دمج الاتنين في مكالمة واحدة</button></div>
+  <div class="v-conf" id="confBar" hidden><span id="confTxt"></span><button onclick="NQPhone.confDrop()">خرّج آخر واحد</button></div>
   <aside class="callside" id="callSide">
     <div class="ccard" id="cCard"></div>
     <div class="cnote" id="cNote"><label for="cNoteIn">ملاحظة المكالمة <small>بتتحفظ لوحدها وتنزل في ملخص المكالمة</small></label><textarea id="cNoteIn" placeholder="اكتب اللي اتفقتوا عليه… بتتحفظ لوحدها" oninput="NQPhone.liveNote=this.value"></textarea><div class="v-chips"><button onclick="NQPhone.noteAdd(this.textContent)">مهتم</button><button onclick="NQPhone.noteAdd(this.textContent)">ابعت عرض سعر</button><button onclick="NQPhone.noteAdd(this.textContent)">متابعة بكرة</button></div></div>
@@ -1575,7 +1608,7 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
 </div>
 <div id="toast" class="toast"></div>
 <div class="dlbar" id="dlBar"></div>
-<audio id="remoteAudio" autoplay playsinline></audio>
+<audio id="remoteAudio" autoplay playsinline></audio><audio id="remoteRaw" autoplay playsinline muted></audio>
 
 <script src="jssip.min.js"></script>
 <script src="xlsx.mini.min.js"></script>
@@ -1589,6 +1622,8 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
 const $ = id => document.getElementById(id);
 const TAB_SCREENS = ["scrDial", "scrLog", "scrTargets", "scrStats", "scrPerf", "scrFiles", "scrEng", "scrChats", "scrQR", "scrSettings"];
 function show(id) {
+  // وانت في مكالمة: «اتصال» بيرجّعك لشاشة المكالمة (مش لوحة الأرقام) — والمكالمة متختفيش
+  try { if (id === "scrDial" && !window._nqDialFree && NQPhone.session && !NQPhone.session.isEnded()) id = (NQPhone.direction === "in" && !NQPhone.callStart) ? "scrIncoming" : "scrCall"; } catch (e) {}
   // خانة كتابة في شاشة اتقفلت (زي الباسورد) متفضلش واخدة الكيبورد
   const ae = document.activeElement; if (ae && ae !== document.body && ae.closest && !ae.closest("#" + id)) try { ae.blur(); } catch (e) {}
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
@@ -1597,7 +1632,20 @@ function show(id) {
   document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("sel", b.dataset.s === id));
   try { $("moreTab").classList.toggle("sel", !!document.querySelector('#tabbar .more-item[data-s="' + id + '"]')); NQMore.close(); } catch (e) {}
   if (id === "scrDial") try { NQHome.render(); } catch (e) {}
+  try { NQBackCall.upd(); } catch (e) {}
 }
+/* شريط «ارجع للمكالمة» فوق لو انت في مكالمة وفتحت شاشة تانية */
+const NQBackCall = {
+  upd() {
+    let b = document.getElementById("vBackCall");
+    const cur = (document.querySelector(".screen.on") || {}).id, on = !!(NQPhone.session && !NQPhone.session.isEnded()) && cur !== "scrCall" && cur !== "scrIncoming";
+    if (!b) { if (!on) return; b = document.createElement("button"); b.id = "vBackCall"; b.onclick = () => show(NQPhone.direction === "in" && !NQPhone.callStart ? "scrIncoming" : "scrCall"); document.body.appendChild(b); }
+    b.hidden = !on; if (!on) return;
+    const t = NQPhone.callStart ? Math.floor((Date.now() - NQPhone.callStart) / 1000) : 0;
+    b.innerHTML = `<i></i><span>${esc(NQPhone.callName || NQPhone.peer || "مكالمة")}</span><b>${NQPhone.callStart ? String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0") : "بيرن…"}</b><em>ارجع للمكالمة</em>`;
+  }
+};
+setInterval(() => { try { NQBackCall.upd(); } catch (e) {} }, 1000);
 function jsq(t){return String(t??'').replace(/[^A-Za-z0-9 ]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))}   // قيمة نصية آمنة جوه onclick='...' (بتتحوّل لـ \uXXXX وبترجع لأصلها وقت التنفيذ)
 function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 /* ===== مهام اليوم (To-Do) ===== */
@@ -1789,10 +1837,46 @@ const NQAudio = {
   cons: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1,
           googEchoCancellation: true, googNoiseSuppression: true, googAutoGainControl: true, googHighpassFilter: true, googTypingNoiseDetection: true },
   on() { return NQPrefs.get("audioPro", !IS_APP); },
+  // علوّ صوتك عند العميل / علوّ صوت العميل عندك (1 = زي ما هو)
+  micGain() { return +NQPrefs.get("micGain", IS_APP ? 1 : 1.4) || 1; },
+  rxGain() { return +NQPrefs.get("rxGain", IS_APP ? 1 : 1.5) || 1; },
+  _cons() { const id = NQPrefs.get("micId", ""); return id ? { ...this.cons, deviceId: { exact: id } } : this.cons; },
+  async _gum() { try { return await navigator.mediaDevices.getUserMedia({ audio: this._cons(), video: false }); }
+    catch (e) { if (NQPrefs.get("micId", "")) { NQPrefs.set("micId", ""); return await navigator.mediaDevices.getUserMedia({ audio: this.cons, video: false }); } throw e; } },
+  _limiter(ctx) { const l = ctx.createDynamicsCompressor(); l.threshold.value = -3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = .002; l.release.value = .1; return l; },
+  /* صوت العميل: بيعدّي على تكبير + حماية من التشويش، وبيطلع على الجهاز المختار */
+  rctx: null, rx: null,
+  playRemote(stream) {
+    const a = $("remoteAudio"), raw = $("remoteRaw"), g = this.rxGain();
+    try { if (this.rx) { this.rx.src.disconnect(); this.rx = null; } } catch (e) {}
+    if (!stream || g <= 1.01 || !(window.AudioContext || window.webkitAudioContext)) { a.srcObject = stream; try { a.play().catch(() => {}); } catch (e) {} return; }
+    try {
+      if (!this.rctx || this.rctx.state === "closed") this.rctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+      const ctx = this.rctx; try { ctx.resume(); } catch (e) {}
+      raw.srcObject = stream; try { raw.play().catch(() => {}); } catch (e) {}
+      const src = ctx.createMediaStreamSource(stream), gain = ctx.createGain(), lim = this._limiter(ctx), dst = ctx.createMediaStreamDestination();
+      gain.gain.value = g; src.connect(gain); gain.connect(lim); lim.connect(dst);
+      this.rx = { src, gain }; a.srcObject = dst.stream; try { a.play().catch(() => {}); } catch (e) {}
+    } catch (e) { a.srcObject = stream; }
+  },
+  async fillSettings() {
+    const mg = this.micGain(), rg = this.rxGain();
+    $("micGainR").value = mg; $("micGainV").textContent = Math.round(mg * 100) + "%"; $("rxGainR").value = rg; $("rxGainV").textContent = Math.round(rg * 100) + "%";
+    let d = []; try { d = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
+    const fill = (sel, kind, cur, def) => { const L = d.filter(x => x.kind === kind && x.deviceId !== "communications"); sel.innerHTML = "";
+      const o0 = document.createElement("option"); o0.value = ""; o0.textContent = def; sel.appendChild(o0);
+      L.filter(x => x.deviceId !== "default").forEach((x, i) => { const o = document.createElement("option"); o.value = x.deviceId; o.textContent = x.label || (kind === "audioinput" ? "ميكروفون " : "سماعة ") + (i + 1); sel.appendChild(o); });
+      sel.value = cur || ""; };
+    fill($("micSel"), "audioinput", NQPrefs.get("micId", ""), "الافتراضي (من الويندوز / الموبايل)");
+    const out = $("outSel"); fill(out, "audiooutput", store.get("nq_sink", ""), "الافتراضي");
+    document.querySelectorAll(".web-dev").forEach(e => e.hidden = IS_APP || !$("remoteAudio").setSinkId);
+  },
+  setRx(v) { NQPrefs.set("rxGain", v); try { if (this.rx) this.rx.gain.gain.value = v; else if (NQPhone.session && NQPhone.session.connection) { const tr = NQPhone.session.connection.getReceivers().map(r => r.track).filter(Boolean); if (tr.length) this.playRemote(new MediaStream(tr)); } } catch (e) {} },
+  setMic(v) { NQPrefs.set("micGain", v); try { if (this.tx) this.tx.gain.value = v; } catch (e) {} },
   _code: "class G extends AudioWorkletProcessor{constructor(){super();this.f=.004;this.g=0;this.h=0}" +
     "process(i,o){const a=i[0]&&i[0][0],b=o[0][0];if(!a)return true;let s=0;for(let k=0;k<a.length;k++)s+=a[k]*a[k];const r=Math.sqrt(s/a.length);" +
     "if(r<this.f)this.f+=(r-this.f)*.2;else this.f=Math.min(this.f+(r-this.f)*.0015,.02);" +
-    "const th=Math.max(this.f*2.6,.008);let t;if(r>th){this.h=60;t=1}else if(this.h>0){this.h--;t=1}else t=.06;" +
+    "const th=Math.max(this.f*2.2,.005);let t;if(r>th){this.h=90;t=1}else if(this.h>0){this.h--;t=1}else t=.3;" +
     "const g0=this.g;this.g+=(t-this.g)*(t>this.g?.5:.03);const n=a.length;for(let k=0;k<n;k++)b[k]=a[k]*(g0+(this.g-g0)*k/n);return true}}registerProcessor('nq-gate',G)",
   _meter(an) {
     const box = $("micBars"); if (!box) return;
@@ -1802,31 +1886,41 @@ const NQAudio = {
       for (let i = 0; i < n; i++) { const v = buf[Math.floor(i * 1.6) + 2] / 255; box.children[i].style.height = Math.max(4, Math.round(v * 30)) + "px"; } }, 80);
   },
   async media() {
-    const base = { mediaConstraints: { audio: this.cons, video: false } };
-    this.last = null;
-    if (!this.on() || !window.AudioWorklet || !navigator.mediaDevices) return base;
+    const base = { mediaConstraints: { audio: this._cons(), video: false } };
+    this.last = null; this.tx = null;
+    const pro = this.on() && !!window.AudioWorklet, mg = this.micGain();
+    if ((!pro && mg <= 1.01) || !navigator.mediaDevices) return base;
     let ctx = null, raw = null;
     try {
-      raw = await navigator.mediaDevices.getUserMedia({ audio: this.cons, video: false });
+      raw = await this._gum();
       ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: "interactive" });
+      const src = ctx.createMediaStreamSource(raw);
+      if (!pro) { // من غير التنقية المتقدمة: تكبير صوتك بس + حماية من التشويش
+        const g = ctx.createGain(); g.gain.value = mg; const lim = this._limiter(ctx), dst = ctx.createMediaStreamDestination();
+        const an = ctx.createAnalyser(); an.fftSize = 256; src.connect(g); g.connect(lim); lim.connect(dst); lim.connect(an); this.an = an; this._meter(an); this.tx = g;
+        this.last = () => { try { raw.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx.close(); } catch (e) {} if (this.an === an) { this.an = null; clearInterval(this.mt); try { $("micWrap").classList.remove("on"); } catch (e) {} } };
+        return { mediaStream: dst.stream };
+      }
       const url = URL.createObjectURL(new Blob([this._code], { type: "application/javascript" }));
       await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-      const src = ctx.createMediaStreamSource(raw);
       const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90; hp.Q.value = .7;
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7600; lp.Q.value = .7;
       const gate = new AudioWorkletNode(ctx, "nq-gate");
-      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -26; comp.knee.value = 18; comp.ratio.value = 3; comp.attack.value = .005; comp.release.value = .2;
-      const mk = ctx.createGain(); mk.gain.value = 1.25;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -30; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .18;
+      const mk = ctx.createGain(); mk.gain.value = 1.4 * mg; const lim = this._limiter(ctx);
       const dst = ctx.createMediaStreamDestination();
-      const an = ctx.createAnalyser(); an.fftSize = 256; mk.connect(an);
-      src.connect(hp); hp.connect(lp); lp.connect(gate); gate.connect(comp); comp.connect(mk); mk.connect(dst);
-      this.an = an; this._meter(an);
+      const an = ctx.createAnalyser(); an.fftSize = 256; lim.connect(an);
+      src.connect(hp); hp.connect(lp); lp.connect(gate); gate.connect(comp); comp.connect(mk); mk.connect(lim); lim.connect(dst);
+      this.an = an; this._meter(an); this.tx = { gain: { set value(v) { mk.gain.value = 1.4 * v; } } };
       this.last = () => { try { raw.getTracks().forEach(t => t.stop()); } catch (e) {} try { ctx.close(); } catch (e) {}
         if (this.an === an) { this.an = null; clearInterval(this.mt); try { $("micWrap").classList.remove("on"); } catch (e) {} } };
       return { mediaStream: dst.stream };
     } catch (e) {
       try { raw && raw.getTracks().forEach(t => t.stop()); } catch (x) {} try { ctx && ctx.close(); } catch (x) {}
-      this.last = null; return base;
+      this.last = null;
+      // التنقية المتقدمة مااشتغلتش على الجهاز ده → على الأقل نكبّر الصوت
+      if (pro && mg > 1.01 && !this._retry) { this._retry = true; const save = this.on; this.on = () => false; try { return await this.media(); } finally { this.on = save; this._retry = false; } }
+      return base;
     }
   }
 };
@@ -2197,6 +2291,7 @@ function showSettings() {
     $("setAv").textContent = nm ? nm.charAt(0) : "؟"; $("setName").textContent = nm || $("whoExt").textContent || "NQ Phone";
     $("setSt").textContent = (NQPhone.ext ? "تحويلة " + NQPhone.ext + " · " : "") + (on ? "متصل بالسنترال" : "مش متصل بالسنترال"); $("setDot").className = on ? "" : "off";
     $("setVer").innerHTML = "NQ Phone " + esc(APP_VER || ""); } catch (e) {}
+  try { NQAudio.fillSettings(); } catch (e) {}
   $("crmMode").checked = NQPrefs.get("crm", true); try { $("audioPro").checked = NQPrefs.get("audioPro", !IS_APP); } catch (e) {}
   $("crmIn").checked = NQPrefs.get("crmIn", true);
   $("callVia").value = NQVia.cur();
@@ -2521,7 +2616,7 @@ const NQPhone = {
   _restore(h) {
     const q = h._nq || {}; this.session = h; this.peer = q.peer; this.direction = q.direction; this.callStart = q.callStart; this.started = q.started; this.callName = q.callName || ""; this.muted = !!q.muted;
     try { h.unhold(); } catch (e) {}
-    try { const pc = h.connection, tr = pc.getReceivers().map(r => r.track).filter(Boolean); if (tr.length) $("remoteAudio").srcObject = new MediaStream(tr); } catch (e) {}
+    try { const pc = h.connection, tr = pc.getReceivers().map(r => r.track).filter(Boolean); if (tr.length) NQAudio.playRemote(new MediaStream(tr)); } catch (e) {}
     $("cNum").textContent = this.peer; $("cName").innerHTML = this.callName ? esc(this.callName) : "";
     try { $("cMute").classList.toggle("on", this.muted); $("cMute").lastChild.textContent = this.muted ? "المايك مقفول" : "كتم"; } catch (e) {}
     this._tick(); this._updHeld(); show("scrCall");
@@ -2534,12 +2629,15 @@ const NQPhone = {
   },
   _sideEnd(s, ev) {
     const q = s._nq || {};
+    if (this.conf && this.conf.a === s) { this._unconf(); const r = this._remote(this.session); if (r) NQAudio.playRemote(r); try { $("cName").innerHTML = this.callName ? esc(this.callName) : ""; } catch (e) {} if (!this._confHang) toast((q.callName || q.peer || "الطرف التاني") + " خرج من المكالمة"); }
     if (this.held === s) { this.held = null; this._updHeld(); toast("المكالمة المعلّقة اتقفلت"); }
     NQHistory.add({ number: q.peer, direction: q.direction, started: (q.started || new Date()).toISOString(), answered: !!q.callStart,
       duration: q.callStart ? Math.round((Date.now() - q.callStart) / 1000) : 0, cause: ev && ev.cause, name: q.callName || "" });
   },
 
-  hangup() { this._userHang = true; if (!window.Android) NQWeb.stopRing(); if (this.session) try { this.session.terminate(); } catch (e) {} },
+  hangup() { this._userHang = true; if (!window.Android) NQWeb.stopRing();
+    if (this.conf) { const a = this.conf.a; this._confHang = true; try { a.terminate(); } catch (e) {} }
+    if (this.session) try { this.session.terminate(); } catch (e) {} },
 
   _onHold() { try { return !!(this.session && this.session.isOnHold && this.session.isOnHold().local); } catch (e) { return false; } },
   toggleHold() {
@@ -2572,18 +2670,67 @@ const NQPhone = {
   addCall() {
     const cur = this.session; if (!cur || !this.callStart) { toast("المكالمة التانية بتشتغل بعد ما العميل يرد"); return; }
     if (this.held) { toast("فيه مكالمة معلّقة بالفعل — بدّل بينهم أو اقفل واحدة"); return; }
+    if (this.conf) { toast("انتوا 3 بالفعل في المكالمة — خرّج حد الأول"); return; }
     this._stash(cur); try { cur.hold(); } catch (e) {} this.held = cur; this.session = null; this.callName = "";
-    this._updHeld(); show("scrDial"); $("dialNum").textContent = "";
+    this._updHeld(); window._nqDialFree = true; show("scrDial"); window._nqDialFree = false; $("dialNum").textContent = "";
     const q = cur._nq || {}; $("dialErr").innerHTML = `<div class="cstat"><b>${esc(q.callName || q.peer || "العميل")} معلّق</b><small>اكتب الرقم التاني واتصل — ولما تقفل بترجع له لوحدك</small></div>`;
     const b = document.createElement("button"); b.className = "cs-retry"; b.textContent = "رجوع للمكالمة المعلّقة"; b.onclick = () => this.backToHeld(); $("dialErr").firstChild.appendChild(b);
     toast("العميل معلّق — اتصل بالرقم التاني");
   },
   backToHeld() { const h = this.held; if (!h || h.isEnded()) { this.held = null; this._updHeld(); show("scrDial"); return; } if (this.session) return; this.held = null; $("dialErr").innerHTML = ""; this._restore(h); },
   noteAdd(t) { const n = $("cNoteIn"); n.value = (n.value.trim() ? n.value.trim() + " — " : "") + t; this.liveNote = n.value; try { n.focus(); } catch (e) {} },
+  /* مكالمة جماعية (3 أطراف): البرنامج نفسه بيخلط الصوت — العميل يسمع (انت + الزميل)، الزميل يسمع (انت + العميل)، وانت تسمع الاتنين. من غير أي إعداد في السنترال */
+  conf: null,
+  _remote(sess) { try { const tr = sess.connection.getReceivers().map(r => r.track).filter(t => t && t.kind === "audio"); return tr.length ? new MediaStream(tr) : null; } catch (e) { return null; } },
+  _sender(sess) { try { return sess.connection.getSenders().find(x => x.track && x.track.kind === "audio") || sess.connection.getSenders()[0]; } catch (e) { return null; } },
+  async merge() {
+    const a = this.held, b = this.session;
+    if (!a || !b || a.isEnded() || b.isEnded() || !this.callStart) { toast("لازم يبقى فيه مكالمتين: واحدة معلّقة وواحدة شغّالة"); return; }
+    if (!(window.AudioContext || window.webkitAudioContext)) { toast("الجهاز ده مايدعمش المكالمة الجماعية"); return; }
+    try {
+      try { a.unhold(); } catch (e) {} try { if (b.isOnHold().local) b.unhold(); } catch (e) {}
+      const rA = this._remote(a), rB = this._remote(b), sA = this._sender(a), sB = this._sender(b);
+      if (!rA || !rB || !sA || !sB) throw new Error("مش لاقي صوت واحدة من المكالمتين");
+      const ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" }); try { await ctx.resume(); } catch (e) {}
+      const mic = await NQAudio._gum();
+      // كروم محتاج الصوت الجاي من المكالمة يبقى متوصّل بعنصر صوت (حتى لو صامت) عشان يوصل للخلّاط
+      const keep = [rA, rB].map(st => { const el = document.createElement("audio"); el.muted = true; el.autoplay = true; el.srcObject = st; el.hidden = true; document.body.appendChild(el); try { el.play().catch(() => {}); } catch (e) {} return el; });
+      const mS = ctx.createMediaStreamSource(mic), aS = ctx.createMediaStreamSource(rA), bS = ctx.createMediaStreamSource(rB);
+      const mG = ctx.createGain(); mG.gain.value = this.muted ? 0 : NQAudio.micGain(); mS.connect(mG);
+      const toA = ctx.createMediaStreamDestination(), toB = ctx.createMediaStreamDestination();
+      mG.connect(toA); bS.connect(toA); mG.connect(toB); aS.connect(toB);
+      const me = ctx.createGain(); me.gain.value = NQAudio.rxGain(); aS.connect(me); bS.connect(me); const lim = NQAudio._limiter(ctx); me.connect(lim);
+      const meD = ctx.createMediaStreamDestination(); lim.connect(meD);
+      const oA = sA.track, oB = sB.track;
+      await sA.replaceTrack(toA.stream.getAudioTracks()[0]); await sB.replaceTrack(toB.stream.getAudioTracks()[0]);
+      try { if (NQAudio.rx) { NQAudio.rx.src.disconnect(); NQAudio.rx = null; } } catch (e) {}
+      $("remoteAudio").srcObject = meD.stream; try { $("remoteAudio").play().catch(() => {}); } catch (e) {}
+      this._stash(b); this._tick();
+      this.conf = { a, b, ctx, mic, mG, me, keep, oA, oB, sA, sB };
+      this.held = null; this._updHeld(); this._confUI();
+      toast("بقيتوا 3 في مكالمة واحدة");
+    } catch (e) { toast("الدمج مانفعش — " + (e.message || e)); try { this.conf && this._unconf(); } catch (x) {} }
+  },
+  _confUI() {
+    const c = this.conf; try { $("confBar").hidden = !c; } catch (e) {} if (!c) return;
+    const n = x => (x._nq && (x._nq.callName || x._nq.peer)) || "";
+    $("confTxt").textContent = "مكالمة جماعية: انت + " + n(c.a) + " + " + n(c.b);
+    $("cName").innerHTML = esc(n(c.a)) + ' <small>+ ' + esc(n(c.b)) + "</small>";
+  },
+  _unconf() {
+    const c = this.conf; if (!c) return; this.conf = null;
+    try { if (!c.a.isEnded() && c.oA) c.sA.replaceTrack(c.oA); } catch (e) {}
+    try { if (!c.b.isEnded() && c.oB) c.sB.replaceTrack(c.oB); } catch (e) {}
+    try { c.mic.getTracks().forEach(t => t.stop()); } catch (e) {} try { c.ctx.close(); } catch (e) {} try { c.keep.forEach(el => el.remove()); } catch (e) {}
+    this._confUI();
+  },
+  // «خرّج آخر واحد»: يقفل المكالمة اللي دخلت آخر (الزميل) والعميل يكمل معاك
+  confDrop() { const c = this.conf; if (!c) return; try { c.b.terminate(); } catch (e) {} },
   noteToggle() { const n = $("cNote"); n.classList.toggle("on"); $("cNoteBtn").classList.toggle("on", n.classList.contains("on")); if (n.classList.contains("on")) try { $("cNoteIn").focus(); } catch (e) {} },
   noteReset() { this.liveNote = ""; try { $("cNoteIn").value = ""; $("cNote").classList.remove("on"); $("cNoteBtn").classList.remove("on"); $("cHold").classList.remove("on"); $("cHold").lastChild.textContent = "تعليق"; } catch (e) {} },
   toggleMute() {
     if (!this.session) return;
+    if (this.conf) { this.muted = !this.muted; this.conf.mG.gain.value = this.muted ? 0 : NQAudio.micGain(); $("cMute").classList.toggle("on", this.muted); $("cMute").lastChild.textContent = this.muted ? "المايك مقفول" : "كتم"; return; }
     this.muted ? this.session.unmute({ audio: true }) : this.session.mute({ audio: true });
     this.muted = !this.muted; $("cMute").classList.toggle("on", this.muted);
     $("cMute").lastChild.textContent = this.muted ? "المايك مقفول" : "كتم";
@@ -2594,10 +2741,35 @@ const NQPhone = {
   toggleSpeaker() {
     let r = null; try { r = window.Android && Android.audioRoutes ? JSON.parse(Android.audioRoutes()) : null; } catch (e) {}
     if (r && (r.bt || r.wired)) return this.audioMenu(r);
+    if (!window.Android && !window.NQiOS) { this.outMenu(); return; }
     this.speaker = !this.speaker; $("cSpk").classList.toggle("on", this.speaker);
     if (window.Android) Android.setSpeaker(this.speaker); else if (window.NQiOS) NQiOS.post("speaker", this.speaker);
     this._micOn();
   },
+  /* الكمبيوتر: «سبيكر» = تختار الصوت يطلع من أنهي جهاز (سماعة الرأس / سماعات الكمبيوتر / الشاشة) */
+  async outMenu() {
+    const a = $("remoteAudio");
+    let list = []; try { list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audiooutput"); } catch (e) {}
+    if (!a.setSinkId) list = [];
+    const cur = a.sinkId || "default";
+    let o = document.getElementById("audSheet"); if (o) o.remove();
+    o = document.createElement("div"); o.id = "audSheet"; o.className = "sheet-bg on"; o.onclick = e => { if (e.target === o) o.remove(); };
+    o.innerHTML = `<div class="sheet"><h3>الصوت يطلع من فين؟</h3><div class="v-outs"></div>
+      <label class="v-vol"><span>علوّ صوت العميل</span><input type="range" min="1" max="3" step="0.1" value="${NQAudio.rxGain()}" oninput="NQAudio.setRx(+this.value);this.nextElementSibling.textContent=Math.round(this.value*100)+'%'"><b>${Math.round(NQAudio.rxGain() * 100)}%</b></label></div>`;
+    const box = o.querySelector(".v-outs");
+    list.forEach(d => {
+      const b = document.createElement("button"); b.className = "v-out" + ((d.deviceId === cur) ? " on" : "");
+      const nm = d.deviceId === "default" ? "الافتراضي — " + (d.label || "").replace(/^Default - /i, "") : d.deviceId === "communications" ? "جهاز المكالمات — " + (d.label || "").replace(/^Communications - /i, "") : (d.label || "جهاز صوت");
+      b.textContent = nm; b.onclick = () => this.setSink(d.deviceId, nm); box.appendChild(b);
+    });
+    document.body.appendChild(o);
+  },
+  async setSink(id, nm) {
+    const o = document.getElementById("audSheet"); if (o) o.remove();
+    try { await $("remoteAudio").setSinkId(id || ""); store.set("nq_sink", id || ""); this.speaker = id !== "default" && id !== "communications"; $("cSpk").classList.toggle("on", this.speaker); toast("الصوت طالع من: " + nm); }
+    catch (e) { toast("مقدرتش أغيّر مخرج الصوت — " + (e.message || e)); }
+  },
+  applySink() { try { const id = store.get("nq_sink", ""); const a = $("remoteAudio"); if (id && a.setSinkId) a.setSinkId(id).catch(() => { store.set("nq_sink", ""); }); } catch (e) {} },
   audioMenu(r) {
     const opts = [r.bt ? ["bluetooth", "🎧", r.bt] : null, r.wired ? ["wired", "🎧", "سماعة سلك"] : null, ["speaker", "🔊", "سبيكر"], ["earpiece", "📱", "سماعة الموبايل"]].filter(Boolean);
     let o = document.getElementById("audSheet"); if (o) o.remove();
@@ -2742,6 +2914,9 @@ const NQPhone = {
     const end = (ev) => {
       try { s._nqRel && s._nqRel(); } catch (e) {}
       if (this.session !== s) { this._sideEnd(s, ev); return; }
+      // في المكالمة الجماعية: لو الزميل خرج، العميل يكمل معاك عادي
+      if (this.conf && this.conf.b === s && !this._confHang && !this.conf.a.isEnded()) { const a = this.conf.a; this._unconf(); clearInterval(this.timer); this._sideEnd(s, ev); this._restore(a); toast("الزميل خرج — كمّل مع العميل"); return; }
+      this._confHang = false;
       clearInterval(this.timer);
       const info = {
         number: this.peer, direction: this.direction, started: this.started.toISOString(),
@@ -2775,7 +2950,7 @@ const NQPhone = {
     };
     s.on("ended", end); s.on("failed", end);
   },
-  _audio(pc) { pc.addEventListener("track", ev => { $("remoteAudio").srcObject = ev.streams[0]; }); try { NQDiag.watch(pc); } catch (e) {} },
+  _audio(pc) { pc.addEventListener("track", ev => { NQAudio.playRemote(ev.streams[0]); this.applySink(); }); try { NQDiag.watch(pc); } catch (e) {} },
   _err(t) { $("err").textContent = t || ""; },
   _reg(on) {
     $("regDot").classList.toggle("off", !on);
@@ -2795,13 +2970,19 @@ const NQNotes = {
   current: null, outcome: "",
   queue() { return store.get("nq_notes_q", []); },
   maybeAsk(info) {
-    if (!NQPrefs.get("crm", true) || !info.answered) return false;
-    if (info.direction === "in" && !NQPrefs.get("crmIn", true)) return false;
+    // لو كتبت ملاحظة أثناء المكالمة: شاشة الملخص بتظهر دايمًا (حتى لو وضع CRM مقفول أو العميل مردش) عشان الملاحظة تتسجل على المكالمة
+    const live = (NQPhone.liveNote || "").trim();
+    if (!live) {
+      if (!NQPrefs.get("crm", true) || !info.answered) return false;
+      if (info.direction === "in" && !NQPrefs.get("crmIn", true)) return false;
+    }
+    if (!info.name) { try { const bk = NQBook.get(info.number), w = NQWho.cache[NQWho.key(info.number)]; info.name = (bk && bk.name) || NQPhone.callName || (w && w.v && w.v.name) || ""; } catch (e) {} }
     this.current = info; this.outcome = "";
     const t = new Date(info.started);
     $("noteMeta").innerHTML = `<span class="v-mp">${info.direction === "out" ? "صادرة" : "واردة"}${info.via === "sim" ? " · شريحتي" : ""}</span> <span dir="ltr">${esc(info.number)}</span> · ` + esc(`${t.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })} · ${Math.floor(info.duration / 60)}:${String(info.duration % 60).padStart(2, "0")}`);
     const tg = NQTargets.findByNumber(info.number);
     $("noteCustomer").value = tg ? tg.customer : (info.name || "");
+    try { $("noteMeta").title = "الملاحظة بتتسجل على المكالمة دي (رقم " + info.number + ") وبتظهر في سجل المكالمات في لوحة التحكم"; } catch (e) {}
     this.ai = null; $("aiCard").hidden = true; $("aiCard").innerHTML = ""; $("aiBtn").disabled = false; $("noteSummary").value = (NQPhone.liveNote || "").trim(); $("noteFollow").value = ""; NQPhone.noteReset();
     const box = $("noteOutcome"); box.innerHTML = "";
     OUTCOMES.forEach(o => { const c = document.createElement("button"); c.className = "chip"; c.textContent = o; c.onclick = () => { this.outcome = o; box.querySelectorAll(".chip").forEach(x => x.classList.toggle("sel", x === c)); }; box.appendChild(c); });
@@ -2822,7 +3003,11 @@ const NQNotes = {
     NQHistory.attachNote(n);
     this.current = null; show("scrDial"); toast("اتحفظ ✓"); this.flush(); NQDialer.after();
   },
-  skip() { this.current = null; show("scrDial"); NQDialer.after(); },
+  skip() {
+    // لو فيه ملاحظة مكتوبة منتمسحهاش: بتتسجل على المكالمة حتى لو دوست تخطّي
+    if (this.current && $("noteSummary").value.trim()) { this.save(); return; }
+    this.current = null; show("scrDial"); NQDialer.after();
+  },
   ai: null,
   rec: false, said: "",
   dictate() {

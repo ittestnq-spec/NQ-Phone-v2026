@@ -57,6 +57,8 @@ $('nav').addEventListener('click', e => { const b = e.target.closest('.item'); i
 $('callChip').onclick = () => { section = 'phone'; nqShell.nav('phone', 'scrDial'); render(); };
 $('waitChip').onclick = () => { section = 'phone'; nqShell.section('phone'); render(); };
 $('healthChip').onclick = () => nqShell.click('dash', '#hlPill');
+$('sizeBtn').onclick = () => nqShell.size('toggle');
+try { nqShell.onSize(k => { document.body.dataset.size = k; $('sizeBtn').title = k === 'large' ? 'صغّر الشاشة' : 'كبّر الشاشة'; }); } catch (e) {}
 $('themeBtn').onclick = () => nqShell.theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('usrBtn').onclick = e => { e.stopPropagation(); $('usrMenu').hidden = !$('usrMenu').hidden; };
 document.addEventListener('click', () => { $('usrMenu').hidden = true; });

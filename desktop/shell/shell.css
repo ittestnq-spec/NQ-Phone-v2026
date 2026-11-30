@@ -104,3 +104,23 @@ body.mini .brand{padding-top:12px}
 .chip.reg.off{background:#FDECEC;color:#B42318}.chip.reg.off i{background:#E5484D}
 [data-theme=dark] .chip.reg{background:rgba(43,196,138,.14);color:#5BD9A8}[data-theme=dark] .chip.reg.off{background:rgba(229,72,77,.14);color:#FF8A8E}
 #top .ibtn{width:40px;height:40px;border-radius:10px;border:1px solid var(--ln)}
+
+/* ===== 4.46: حجمين للشاشة + الهيدر مايتقطعش ===== */
+#sizeBtn .shrink{display:none} body[data-size=large] #sizeBtn .grow{display:none} body[data-size=large] #sizeBtn .shrink{display:block}
+#sizeBtn svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ttl{min-width:0;flex:0 1 auto;white-space:nowrap;overflow:hidden}
+.ttl h1,.ttl b,.ttl #title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.srch{flex:0 12 320px;min-width:150px;width:auto}
+.chip.srch span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top>*{flex-shrink:0} #top .ttl,#top .chip.srch{flex-shrink:1}
+body:not([data-size=large]) #verChip{display:none}
+#crumb{display:none}
+body:not([data-size=large]) #updChip:not(.avail):not(.busy):not(.err):not(.ok) #updTxt{display:none}
+body:not([data-size=large]) #updChip:not(.avail):not(.busy):not(.err):not(.ok){padding:0 10px}
+#top .ttl{flex-shrink:0;max-width:none} #top .sp{flex:1 1 0;min-width:0}
+/* القائمة المصغّرة: تبدأ تحت أزرار الويندوز، والاختيار تيل، والعدّاد مايغطّيش الأيقونة */
+body.mini #side{top:64px}
+body.mini .item{position:relative}
+body.mini .item.act{background:#13898C;box-shadow:none;color:#fff}
+body.mini .item .bdg{top:-4px;left:-4px;background:#E5484D;color:#fff;border:2px solid #0F1B2D;line-height:14px}
+body.mini .item.act .bdg{background:#E5484D}

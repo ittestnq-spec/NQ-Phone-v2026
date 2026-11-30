@@ -22,6 +22,13 @@ for sid in ["scrNote", "scrChat", "scrTodo", "scrFiles", "scrQR"]:
         need(e not in blk, f"{sid}: لسه فيه {e}")
 need("window.nqBack" in ph and "nqBack()" in (R / "app/src/main/java/sa/nq/phone/MainActivity.kt").read_text(encoding="utf-8"), "زرار الرجوع في الأندرويد مش متوصل")
 need('<div class="app-only" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px">\n    <b>الاتصال من</b>' not in ph, "«الاتصال من» لازم يظهر في كل المنصات")
+mj = (R / "desktop/main.js").read_text(encoding="utf-8")
+need("resizable: false" in mj and "SIZES" in mj and "shell:size" in mj, "حجمين الشاشة في الويندوز ناقصين")
+need("const live = (NQPhone.liveNote" in ph, "ملاحظة المكالمة لازم تفتح شاشة الملخص")
+need("const NQBackCall" in ph and "outMenu()" in ph and "setSinkId" in ph, "رجوع المكالمة / سبيكر الكمبيوتر ناقصين")
+need("playRemote(" in ph and 'id="audCard"' in ph and 'id="remoteRaw"' in ph and "micGain()" in ph, "إعدادات جودة الصوت ناقصة")
+need("t=.06" not in ph, "بوابة الضوضاء القديمة بتقطع الصوت")
+need("async merge()" in ph and "_unconf()" in ph and 'id="confBar"' in ph, "المكالمة الجماعية ناقصة")
 tabs = re.findall(r'<nav class="tabbar" id="tabbar">(.*?)</nav>', ph, re.S)[0]
 visible = [b for b in re.findall(r"<button[^>]*>", tabs) if "more-item" not in b]
 need(len(visible) == 5, f"الشريط لازم 5 تبويبات ظاهرة (لقيت {len(visible)})")
