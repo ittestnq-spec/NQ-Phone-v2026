@@ -29,6 +29,9 @@ need("const NQBackCall" in ph and "outMenu()" in ph and "setSinkId" in ph, "رج
 need("playRemote(" in ph and 'id="audCard"' in ph and 'id="remoteRaw"' in ph and "micGain()" in ph, "إعدادات جودة الصوت ناقصة")
 need("t=.06" not in ph, "بوابة الضوضاء القديمة بتقطع الصوت")
 need("async merge()" in ph and "_unconf()" in ph and 'id="confBar"' in ph, "المكالمة الجماعية ناقصة")
+need("pbxConf(a, b)" in ph and "*88${room}" in ph and "*89${room}" in ph, "المكالمة الجماعية من السنترال ناقصة")
+need("audio engine suspended" in ph and "rx-direct" in ph, "حماية الصوت الصامت ناقصة")
+need("_*88XXXXXX" in (R / "server/install.sh").read_text(encoding="utf-8"), "أوضة المكالمة الجماعية مش متضافة للسنترال")
 tabs = re.findall(r'<nav class="tabbar" id="tabbar">(.*?)</nav>', ph, re.S)[0]
 visible = [b for b in re.findall(r"<button[^>]*>", tabs) if "more-item" not in b]
 need(len(visible) == 5, f"الشريط لازم 5 تبويبات ظاهرة (لقيت {len(visible)})")

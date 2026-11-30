@@ -306,7 +306,7 @@ chmod 755 /usr/local/bin/nq-backup
 echo "0 2 * * * root /usr/local/bin/nq-backup >> /var/log/nq-backup.log 2>&1" > /etc/cron.d/nq-backup
 [[ -f "$DATA/backup.json" ]] || /usr/local/bin/nq-backup >/dev/null 2>&1 || true
 
-echo "== listen / whisper / barge (*741 / *742 / *743 + ext)"
+echo "== listen / whisper / barge (*741 / *742 / *743 + ext) + المكالمة الجماعية (*88 / *89)"
 EC=/etc/asterisk/extensions_custom.conf; touch "$EC"
 sed -i '/;; NQ-SPY-BEGIN/,/;; NQ-SPY-END/d; /include => nq-spy ;nq/d' "$EC"
 if grep -q '^\[from-internal-custom\]' "$EC"; then
@@ -320,6 +320,19 @@ cat >> "$EC" <<'SPY'
 exten => _*741X.,1,Gosub(nq-spy-do,s,1(${EXTEN:4},qE))
 exten => _*742X.,1,Gosub(nq-spy-do,s,1(${EXTEN:4},qwE))
 exten => _*743X.,1,Gosub(nq-spy-do,s,1(${EXTEN:4},qBE))
+;; المكالمة الجماعية من NQ Phone: الموظف بيدخل *88أوضة (هو صاحبها)، والعميل والزميل بيتحوّلوا لـ *89أوضة — لما الموظف يقفل الأوضة بتتقفل على الكل
+exten => _*88XXXXXX,1,Answer()
+ same => n,Set(CONFBRIDGE(user,marked)=yes)
+ same => n,Set(CONFBRIDGE(user,admin)=yes)
+ same => n,Set(CONFBRIDGE(user,quiet)=yes)
+ same => n,Set(CONFBRIDGE(user,dsp_drop_silence)=yes)
+ same => n,ConfBridge(nq${EXTEN:3})
+ same => n,Hangup()
+exten => _*89XXXXXX,1,Answer()
+ same => n,Set(CONFBRIDGE(user,end_marked)=yes)
+ same => n,Set(CONFBRIDGE(user,quiet)=yes)
+ same => n,ConfBridge(nq${EXTEN:3})
+ same => n,Hangup()
 [nq-spy-do]
 exten => s,1,Set(NQA=${DB(NQSPY/${CALLERID(num)})})
  same => n,GotoIf($["${NQA}" = "*"]?ok)
@@ -332,6 +345,7 @@ exten => s,1,Set(NQA=${DB(NQSPY/${CALLERID(num)})})
 ;; NQ-SPY-END
 SPY
 chown asterisk:asterisk "$EC" 2>/dev/null
+asterisk -rx "module load app_confbridge.so" >/dev/null 2>&1 || true
 asterisk -rx "dialplan reload" >/dev/null 2>&1 || true
 
 # تغيير مفتاح Claude: sudo nq-setkey

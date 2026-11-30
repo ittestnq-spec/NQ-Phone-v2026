@@ -1857,6 +1857,8 @@ const NQAudio = {
       const src = ctx.createMediaStreamSource(stream), gain = ctx.createGain(), lim = this._limiter(ctx), dst = ctx.createMediaStreamDestination();
       gain.gain.value = g; src.connect(gain); gain.connect(lim); lim.connect(dst);
       this.rx = { src, gain }; a.srcObject = dst.stream; try { a.play().catch(() => {}); } catch (e) {}
+      // أمان: لو محرك الصوت اتوقّف (قواعد المتصفح) نشغّل صوت العميل مباشرة بدل ما يبقى صامت
+      setTimeout(() => { try { if (ctx.state !== "running" && this.rx && this.rx.src === src) { src.disconnect(); this.rx = null; a.srcObject = stream; a.play().catch(() => {}); NQDiag.add && NQDiag.add("rx-direct"); } } catch (e) {} }, 600);
     } catch (e) { a.srcObject = stream; }
   },
   async fillSettings() {
@@ -1894,6 +1896,8 @@ const NQAudio = {
     try {
       raw = await this._gum();
       ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: "interactive" });
+      try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch (e) {}
+      if (ctx.state !== "running") throw new Error("audio engine suspended");   // يرجع للمايك العادي بدل صوت صامت
       const src = ctx.createMediaStreamSource(raw);
       if (!pro) { // من غير التنقية المتقدمة: تكبير صوتك بس + حماية من التشويش
         const g = ctx.createGain(); g.gain.value = mg; const lim = this._limiter(ctx), dst = ctx.createMediaStreamDestination();
@@ -2629,6 +2633,7 @@ const NQPhone = {
   },
   _sideEnd(s, ev) {
     const q = s._nq || {};
+    if (s._nqMoved === "cust") return;   // العميل اتنقل لأوضة المكالمة الجماعية — بيتسجل مع مكالمتي في الأوضة
     if (this.conf && this.conf.a === s) { this._unconf(); const r = this._remote(this.session); if (r) NQAudio.playRemote(r); try { $("cName").innerHTML = this.callName ? esc(this.callName) : ""; } catch (e) {} if (!this._confHang) toast((q.callName || q.peer || "الطرف التاني") + " خرج من المكالمة"); }
     if (this.held === s) { this.held = null; this._updHeld(); toast("المكالمة المعلّقة اتقفلت"); }
     NQHistory.add({ number: q.peer, direction: q.direction, started: (q.started || new Date()).toISOString(), answered: !!q.callStart,
@@ -2636,7 +2641,7 @@ const NQPhone = {
   },
 
   hangup() { this._userHang = true; if (!window.Android) NQWeb.stopRing();
-    if (this.conf) { const a = this.conf.a; this._confHang = true; try { a.terminate(); } catch (e) {} }
+    if (this.conf && this.conf.a) { const a = this.conf.a; this._confHang = true; try { a.terminate(); } catch (e) {} }
     if (this.session) try { this.session.terminate(); } catch (e) {} },
 
   _onHold() { try { return !!(this.session && this.session.isOnHold && this.session.isOnHold().local); } catch (e) { return false; } },
@@ -2683,7 +2688,42 @@ const NQPhone = {
   conf: null,
   _remote(sess) { try { const tr = sess.connection.getReceivers().map(r => r.track).filter(t => t && t.kind === "audio"); return tr.length ? new MediaStream(tr) : null; } catch (e) { return null; } },
   _sender(sess) { try { return sess.connection.getSenders().find(x => x.track && x.track.kind === "audio") || sess.connection.getSenders()[0]; } catch (e) { return null; } },
+  /* المكالمة الجماعية من السنترال (ConfBridge): أنا أدخل أوضة، والعميل والزميل يتحوّلوا لنفس الأوضة — السنترال هو اللي بيخلط الصوت فالكل بيسمع الكل */
   async merge() {
+    const a = this.held, b = this.session;
+    if (!a || !b || a.isEnded() || b.isEnded() || !this.callStart) { toast("لازم يبقى فيه مكالمتين: واحدة معلّقة وواحدة شغّالة"); return; }
+    if (this._merging) return; this._merging = true;
+    try { if (await this.pbxConf(a, b)) return; } catch (e) {} finally { this._merging = false; }
+    toast("السنترال مش جاهز للمكالمة الجماعية — بجرّب من البرنامج"); return this.localMerge();
+  },
+  pbxConf(a, b) {
+    return new Promise(async done => {
+      const room = String(100000 + Math.floor(Math.random() * 900000)), qa = a._nq || {}; this._stash(b); const qb = b._nq || {};
+      let C = null, fin = false; const finish = ok => { if (fin) return; fin = true; clearTimeout(to); done(ok); };
+      const abort = why => { try { C && !C.isEnded() && C.terminate(); } catch (e) {} try { this._tick(); } catch (e) {} if (why) toast(why); finish(false); };
+      const to = setTimeout(() => abort(), 9000);
+      try {
+        const m = await NQAudio.media(); const rel = NQAudio.last; NQAudio.last = null;
+        this._confDialing = true;
+        C = this.ua.call(`sip:*88${room}@${CONFIG.domain}`, { ...m, pcConfig: { iceServers: CONFIG.iceServers } });
+        this._confDialing = false; C._nqRel = rel;
+        C.on("failed", () => abort());
+        C.on("accepted", () => {
+          if (fin) return; clearTimeout(to);
+          // من هنا: المكالمة اللي معايا هي الأوضة، وبتتسجل باسم العميل (عشان الملخص والسجل يروحوا للعميل)
+          a._nqMoved = "cust"; b._nqMoved = "col"; this.held = null; this._updHeld();
+          this.session = C; this.peer = qa.peer; this.direction = qa.direction || "out"; this.callStart = qa.callStart || Date.now(); this.started = qa.started || new Date(); this.callName = qa.callName || "";
+          this.muted = false; try { $("cMute").classList.remove("on"); $("cMute").lastChild.textContent = "كتم"; } catch (e) {}
+          this._wire(C); const r = this._remote(C); if (r) NQAudio.playRemote(r); this._tick();
+          this.conf = { pbx: true, room, an: qa.callName || qa.peer || "العميل", bn: qb.callName || qb.peer || "الزميل" }; this._confUI(); show("scrCall");
+          const tgt = `sip:*89${room}@${CONFIG.domain}`;
+          [a, b].forEach(x => { try { x.refer(tgt, { eventHandlers: { requestFailed: () => toast("مقدرتش أدخّل " + ((x._nq && (x._nq.callName || x._nq.peer)) || "") + " — السنترال رفض التحويل") } }); } catch (e) {} });
+          toast("بقيتوا 3 في مكالمة واحدة (من السنترال)"); finish(true);
+        });
+      } catch (e) { this._confDialing = false; abort(); }
+    });
+  },
+  async localMerge() {
     const a = this.held, b = this.session;
     if (!a || !b || a.isEnded() || b.isEnded() || !this.callStart) { toast("لازم يبقى فيه مكالمتين: واحدة معلّقة وواحدة شغّالة"); return; }
     if (!(window.AudioContext || window.webkitAudioContext)) { toast("الجهاز ده مايدعمش المكالمة الجماعية"); return; }
@@ -2714,11 +2754,14 @@ const NQPhone = {
   _confUI() {
     const c = this.conf; try { $("confBar").hidden = !c; } catch (e) {} if (!c) return;
     const n = x => (x._nq && (x._nq.callName || x._nq.peer)) || "";
-    $("confTxt").textContent = "مكالمة جماعية: انت + " + n(c.a) + " + " + n(c.b);
-    $("cName").innerHTML = esc(n(c.a)) + ' <small>+ ' + esc(n(c.b)) + "</small>";
+    const an = c.pbx ? c.an : n(c.a), bn = c.pbx ? c.bn : n(c.b);
+    $("confTxt").textContent = "مكالمة جماعية: انت + " + an + " + " + bn;
+    $("cName").innerHTML = esc(an) + ' <small>+ ' + esc(bn) + "</small>";
+    try { $("confBar").querySelector("button").hidden = !!c.pbx; } catch (e) {}
   },
   _unconf() {
     const c = this.conf; if (!c) return; this.conf = null;
+    if (c.pbx) { this._confUI(); return; }
     try { if (!c.a.isEnded() && c.oA) c.sA.replaceTrack(c.oA); } catch (e) {}
     try { if (!c.b.isEnded() && c.oB) c.sB.replaceTrack(c.oB); } catch (e) {}
     try { c.mic.getTracks().forEach(t => t.stop()); } catch (e) {} try { c.ctx.close(); } catch (e) {} try { c.keep.forEach(el => el.remove()); } catch (e) {}
@@ -2730,7 +2773,7 @@ const NQPhone = {
   noteReset() { this.liveNote = ""; try { $("cNoteIn").value = ""; $("cNote").classList.remove("on"); $("cNoteBtn").classList.remove("on"); $("cHold").classList.remove("on"); $("cHold").lastChild.textContent = "تعليق"; } catch (e) {} },
   toggleMute() {
     if (!this.session) return;
-    if (this.conf) { this.muted = !this.muted; this.conf.mG.gain.value = this.muted ? 0 : NQAudio.micGain(); $("cMute").classList.toggle("on", this.muted); $("cMute").lastChild.textContent = this.muted ? "المايك مقفول" : "كتم"; return; }
+    if (this.conf && this.conf.mG) { this.muted = !this.muted; this.conf.mG.gain.value = this.muted ? 0 : NQAudio.micGain(); $("cMute").classList.toggle("on", this.muted); $("cMute").lastChild.textContent = this.muted ? "المايك مقفول" : "كتم"; return; }
     this.muted ? this.session.unmute({ audio: true }) : this.session.mute({ audio: true });
     this.muted = !this.muted; $("cMute").classList.toggle("on", this.muted);
     $("cMute").lastChild.textContent = this.muted ? "المايك مقفول" : "كتم";
@@ -2848,6 +2891,7 @@ const NQPhone = {
   /* ---- internal ---- */
   _onSession(e) {
     const s = e.session;
+    if (e.originator === "local" && this._confDialing) { this._confDialing = false; return; }   // دخولي أوضة المكالمة الجماعية — بنمسكه في pbxConf
     // مكالمة تانية وانت في مكالمة (سنترال أو شريحة): اللي معاك عمره ما يتقطع.
     // الافتراضي: المتصل ياخد مشغول وتتسجل عندك. «انتظار المكالمات» (من الإعدادات) = تظهرلك وتختار
     let simBusy = false;
@@ -2916,7 +2960,7 @@ const NQPhone = {
       if (this.session !== s) { this._sideEnd(s, ev); return; }
       // في المكالمة الجماعية: لو الزميل خرج، العميل يكمل معاك عادي
       if (this.conf && this.conf.b === s && !this._confHang && !this.conf.a.isEnded()) { const a = this.conf.a; this._unconf(); clearInterval(this.timer); this._sideEnd(s, ev); this._restore(a); toast("الزميل خرج — كمّل مع العميل"); return; }
-      this._confHang = false;
+      this._confHang = false; if (this.conf && this.conf.pbx) { this.conf = null; this._confUI(); }
       clearInterval(this.timer);
       const info = {
         number: this.peer, direction: this.direction, started: this.started.toISOString(),
