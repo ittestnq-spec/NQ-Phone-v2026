@@ -2530,7 +2530,7 @@ const NQPhone = {
       connection_recovery_min_interval: 2, connection_recovery_max_interval: 30
     });
     this.ua = ua;
-    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; if (IS_DESK) NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); });
+    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; if (IS_DESK) NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} });
     ua.on("unregistered", () => { if (ua === this.ua) { ua._nqReg = 0; NQDiag.add("unreg"); this._reg(false); } });
     ua.on("connected", () => { if (ua !== this.ua) return; if (ua._nqDown) { NQDiag.add("ws_up", "", { down: Date.now() - ua._nqDown }); ua._nqDown = 0; } });
     ua.on("registrationFailed", e => { if (ua !== this.ua) return;
@@ -2621,6 +2621,7 @@ const NQPhone = {
     if (!this.session) return;
     if (window.Android) Android.onCallStateChanged(true); else NQWeb.stopRing(); iosCall(true);
     const s = this.session;
+    if (s._nqPush && !s._nqCK) { s._nqCK = 1; NQiOS.post("sip-answered", { id: s._nqPush }); }
     NQAudio.media().then(m => { s._nqRel = NQAudio.last; NQAudio.last = null; if (s.isEnded()) { try { s._nqRel && s._nqRel(); } catch (e) {} return; } s.answer({ ...m, pcConfig: { iceServers: CONFIG.iceServers } }); });
   },
 
@@ -2943,6 +2944,8 @@ const NQPhone = {
   /* ---- internal ---- */
   _onSession(e) {
     const s = e.session;
+    const pushId = e.originator === "remote" && NQPush.on ? NQPush.idOf(e.request) : "";
+    if (pushId) NQPush.wire(s, pushId);
     if (e.originator === "local" && this._confDialing) { this._confDialing = false; return; }   // دخولي أوضة المكالمة الجماعية — بنمسكه في pbxConf
     // مكالمة تانية وانت في مكالمة (سنترال أو شريحة): اللي معاك عمره ما يتقطع.
     // الافتراضي: المتصل ياخد مشغول وتتسجل عندك. «انتظار المكالمات» (من الإعدادات) = تظهرلك وتختار
@@ -2974,7 +2977,8 @@ const NQPhone = {
       NQWho.show(this.peer, "inName").then(v => { if (v && v.name) { this.callName = v.name; $("cName").innerHTML = NQWho.html(v, this.ext); }
         const cc = NQWho.card(v, this.ext); $("inCard").innerHTML = cc; $("cCard").innerHTML = cc; });
       show("scrIncoming");
-      if (window.Android) { Android.onIncoming(this.peer); try { Android.ringButtons && Android.ringButtons(true); } catch (e) {} } else NQWeb.ring(this.peer);
+      if (window.Android) { Android.onIncoming(this.peer); try { Android.ringButtons && Android.ringButtons(true); } catch (e) {} } else if (!pushId) NQWeb.ring(this.peer);
+      if (pushId) NQPush.after(s);
     } else {
       $("cNum").textContent = this.peer; $("cState").textContent = "جاري الاتصال…";
       $("cName").innerHTML = this.callName ? esc(this.callName) : "";
@@ -3001,6 +3005,7 @@ const NQPhone = {
     s.on("accepted", () => {
       this.callStart = Date.now();
       if (window.Android) Android.onCallStateChanged(true); else NQWeb.stopRing(); iosCall(true); // وقّف الرنة أول ما المكالمة تترد
+      if (NO_WA) { try { const tr = s.connection.getReceivers().map(r => r.track).filter(Boolean); if (tr.length) NQAudio.playRemote(new MediaStream(tr)); } catch (e) {} }
       $("cNum").textContent = this.peer; show("scrCall");
       clearInterval(this.timer);
       this.timer = setInterval(() => {
@@ -3047,7 +3052,7 @@ const NQPhone = {
     };
     s.on("ended", end); s.on("failed", end);
   },
-  _audio(pc) { pc.addEventListener("track", ev => { NQAudio.playRemote(ev.streams[0]); this.applySink(); }); try { NQDiag.watch(pc); } catch (e) {} },
+  _audio(pc) { pc.addEventListener("track", ev => { NQAudio.playRemote(ev.streams[0] || new MediaStream([ev.track])); this.applySink(); }); try { NQDiag.watch(pc); } catch (e) {} },
   _err(t) { $("err").textContent = t || ""; },
   _reg(on) {
     $("regDot").classList.toggle("off", !on);
@@ -4746,6 +4751,60 @@ if (IS_DESK) NQGuard.start();
 window.NQGuard = NQGuard;
 window.NQPhone = NQPhone;
 window.NQDiag = NQDiag; try { NQDiag.init(); } catch (e) {}
+
+/* ---------- الآيفون: رنّة والتطبيق مقفول (VoIP push + شاشة المكالمة بتاعة الآيفون) ----------
+   التطبيق بيدّينا توكن → بنسجّله على السيرفر مع التحويلة. لما push يوصل: نوصل بالسنترال ونقول «جاهز»،
+   والمكالمة اللي بتيجي بعدها فيها هيدر X-NQ-Push = نفس الـ id → الرد/الرفض بيبقى من شاشة الآيفون. */
+const NQPush = {
+  on: !!(window.NQiOS && NQiOS.callkit), tok: "", env: "prod", pend: {}, _sent: "",
+  creds() { return NQPhone.ext && NQPhone.pass && !NQPhone.simOnly ? { ext: NQPhone.ext, password: NQPhone.pass } : null; },
+  token(t, env) { this.tok = t || ""; this.env = env === "dev" ? "dev" : "prod"; this.reg(); },
+  reg() {
+    const c = this.creds(); if (!this.on || !c || !this.tok || this._sent === c.ext + "|" + this.tok) return;
+    const old = store.get("nq_voip_tok", ""), key = c.ext + "|" + this.tok;
+    fetch(CONFIG.api + "/voip-token", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...c, token: this.tok, env: this.env, old: old && old !== this.tok ? old : "", app: APP_VER }) })
+      .then(r => { if (r.ok) { this._sent = key; store.set("nq_voip_tok", this.tok); } }).catch(() => {});
+  },
+  idOf(req) { try { return String(req.getHeader("X-NQ-Push") || ""); } catch (e) { return ""; } },
+  push(id) {
+    if (!id) return; this.pend[id] = { t: Date.now(), act: null, ok: false };
+    for (const k in this.pend) if (Date.now() - this.pend[k].t > 90000) delete this.pend[k];
+    const ua = NQPhone.ua;
+    if (!ua) { const l = store.get("nq_login", null); if (l && l.ext && l.password && !l.simOnly) NQPhone.login(l.ext, l.password); return; }
+    // نجدد التسجيل: لو الاتصال كان مات وهو في الخلفية، JsSIP بيعيد الاتصال ويسجّل → onReg
+    try { if (!ua.isConnected()) ua.start(); else ua.register(); } catch (e) {}
+    setTimeout(() => { try { if (NQPhone.ua && NQPhone.ua.isRegistered()) this.onReg(); } catch (e) {} }, 4000);
+  },
+  onReg() {
+    this.reg(); const c = this.creds(); if (!c) return;
+    for (const id in this.pend) { const p = this.pend[id]; if (p.ok) continue; p.ok = true;
+      fetch(CONFIG.api + "/voip-ready", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...c, id }) }).catch(() => { p.ok = false; }); }
+  },
+  // المكالمة وصلت من السنترال
+  wire(s, id) {
+    s._nqPush = id; NQiOS.post("sip-in", { id });
+    const fin = () => { NQiOS.post("sip-end", { id, answered: !!s._nqAns }); delete this.pend[id]; };
+    s.on("accepted", () => { s._nqAns = 1; }); s.on("confirmed", () => { s._nqAns = 1; });
+    s.on("ended", fin); s.on("failed", fin);
+  },
+  // بعد ما الصفحة تعرض المكالمة: لو الموظف كان رد/رفض من شاشة الآيفون قبل ما توصل
+  after(s) { const p = this.pend[s._nqPush]; if (!p || !p.act) return; const a = p.act; p.act = null; setTimeout(() => this.ck(a, s._nqPush), 0); },
+  ses(id) { const s = NQPhone.session; return s && s._nqPush === id ? s : null; },
+  ck(a, id) {
+    const s = this.ses(id);
+    if (a === "answer") { if (!s) { if (this.pend[id]) this.pend[id].act = "answer"; return; } if (!NQPhone.callStart && !s._nqCK) { s._nqCK = 1; NQPhone.answer(); } return; }
+    if (a === "reject") { if (!s) { if (this.pend[id]) this.pend[id].act = "reject"; return; } if (!NQPhone.callStart) { try { s.terminate({ status_code: 486 }); } catch (e) {} } else NQPhone.hangup(); return; }
+    if (a === "hangup") { if (s) NQPhone.hangup(); return; }
+    if (a === "mute" || a === "unmute") { if (!!NQPhone.muted !== (a === "mute")) NQPhone.toggleMute(); return; }
+    if (a.indexOf("dtmf:") === 0) { a.slice(5).split("").forEach(d => NQPhone.dtmf(d)); return; }
+    if (a === "audio") { try { const x = NQPhone.session, tr = x.connection.getReceivers().map(r => r.track).filter(Boolean); if (tr.length) NQAudio.playRemote(new MediaStream(tr)); } catch (e) {} }
+  }
+};
+window.NQiOSToken = (t, env) => NQPush.token(t, env);
+window.NQiOSPush = id => NQPush.push(id);
+window.NQiOSCK = (a, id) => NQPush.ck(a, id);
+if (NQPush.on) NQiOS.post("hello");
 </script>
 <script>/* 👁 إظهار / إخفاء كلمة السر في أي خانة باسورد */
 (function(){

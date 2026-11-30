@@ -13,6 +13,9 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     }
     private var inCall = false
     private var downloadURL: URL?
+    /// الصفحة اتحمّلت وقالت hello — قبلها أي أوامر للصفحة بتستنى في الطابور
+    private var pageReady = false
+    private var pendingJS: [String] = []
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -24,7 +27,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         cfg.websiteDataStore = .default()                  // localStorage بيفضل (تسجيل الدخول والإعدادات)
         let ver = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
         let js = """
-        window.NQiOS = { version: 'iOS \(ver)', post: function(t, d) { try { window.webkit.messageHandlers.nq.postMessage({ t: t, d: d === undefined ? null : d }); } catch (e) {} } };
+        window.NQiOS = { version: 'iOS \(ver)', callkit: true, env: '\(CallManager.shared.apnsEnv)', post: function(t, d) { try { window.webkit.messageHandlers.nq.postMessage({ t: t, d: d === undefined ? null : d }); } catch (e) {} } };
         """
         cfg.userContentController.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.userContentController.add(WeakHandler(self), name: "nq")
@@ -50,14 +53,15 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.scrollView.refreshControl = rc
 
         AVAudioSession.sharedInstance().requestRecordPermission { _ in }
+        CallManager.shared.web = self
         load()
     }
 
-    private func load() { web.load(URLRequest(url: serverURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 20)) }
+    private func load() { pageReady = false; web.load(URLRequest(url: serverURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 20)) }
 
     @objc private func pullRefresh(_ rc: UIRefreshControl) {
         if inCall { rc.endRefreshing(); return }      // مانعملش ريفريش وسط مكالمة
-        web.reload(); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { rc.endRefreshing() }
+        pageReady = false; web.reload(); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { rc.endRefreshing() }
     }
 
     func appBecameActive() {
@@ -80,6 +84,19 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         case "share":
             if let s = d as? String { present(UIActivityViewController(activityItems: [s], applicationActivities: nil), animated: true) }
         case "haptic": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        // ---- CallKit / VoIP push ----
+        case "hello":
+            pageReady = true
+            sendVoipToken()
+            let q = pendingJS; pendingJS = []
+            q.forEach { web.evaluateJavaScript($0) }
+        case "sip-in": if let id = (d as? [String: Any])?["id"] as? String { CallManager.shared.sipArrived(id: id) }
+        case "sip-answered": if let id = (d as? [String: Any])?["id"] as? String { CallManager.shared.sipAnswered(id: id) }
+        case "sip-hangup": if let id = (d as? [String: Any])?["id"] as? String { CallManager.shared.hangupFromPage(id: id) }
+        case "sip-end":
+            if let m = d as? [String: Any], let id = m["id"] as? String {
+                CallManager.shared.sipEnded(id: id, answered: (m["answered"] as? Bool) ?? false)
+            }
         default: break
         }
     }
@@ -88,6 +105,11 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let s = AVAudioSession.sharedInstance()
         inCall = on
         UIDevice.current.isProximityMonitoringEnabled = on     // الشاشة تطفي لما تقرّب الموبايل من ودنك
+        if CallManager.shared.hasActiveCall {
+            // المكالمة ماشية من شاشة الآيفون (CallKit): هو اللي بيفتح ويقفل جلسة الصوت
+            if on { try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP]) }
+            return
+        }
         if on {
             try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP])
             try? s.setActive(true)
@@ -102,6 +124,29 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         if s.category != .playAndRecord { try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP]) }
         try? s.setActive(true)
         try? s.overrideOutputAudioPort(on ? .speaker : .none)
+    }
+
+    // MARK: - CallKit ↔ الصفحة
+    private func js(_ code: String) {
+        if pageReady { web.evaluateJavaScript(code) } else { pendingJS.append(code) }
+    }
+    private func jsStr(_ s: String) -> String {
+        let d = (try? JSONSerialization.data(withJSONObject: [s])) ?? Data("[\"\"]".utf8)
+        let a = String(data: d, encoding: .utf8) ?? "[\"\"]"
+        return String(a.dropFirst().dropLast())   // "..." مع escape صح
+    }
+    /// توكن الـ VoIP للصفحة (وهي بتسجّله على السيرفر مع رقم التحويلة)
+    func sendVoipToken() {
+        guard pageReady else { return }
+        web.evaluateJavaScript("try{ window.NQiOSToken && NQiOSToken(\(jsStr(CallManager.shared.token)), '\(CallManager.shared.apnsEnv)') }catch(e){}")
+    }
+    /// push وصل: الصفحة توصل بالسنترال وتقول للسيرفر «جاهز»
+    func pushArrived(id: String) {
+        js("try{ window.NQiOSPush && NQiOSPush(\(jsStr(id))) }catch(e){}")
+    }
+    /// الموظف عمل حاجة من شاشة الآيفون: answer / reject / hangup / mute / unmute / dtmf:X / audio
+    func callkit(_ action: String, id: String) {
+        js("try{ window.NQiOSCK && NQiOSCK(\(jsStr(action)), \(jsStr(id))) }catch(e){}")
     }
 
     private func notify(title: String, body: String) {
