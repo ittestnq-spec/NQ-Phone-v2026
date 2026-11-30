@@ -261,7 +261,16 @@ class MainActivity : Activity() {
         }
         // يخلّي صفحة التليفون شغّالة بأولوية عالية حتى والشاشة مقفولة
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
-        web.webViewClient = WebViewClient()
+        // الصفحة مفتوح جواها جسر "Android" (اتصال من الشريحة، حفظ ملفات، بيانات الدخول) — فمايتفتحش جوه
+        // التطبيق غير صفحة التليفون نفسها. أي لينك تاني يتفتح بره في المتصفح/التطبيق المناسب (لو نوعه آمن)
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.scheme == "file" && (u.path ?: "").startsWith("/android_asset/")) return false
+                if (request.isForMainFrame) openSafe(u.toString())
+                return true
+            }
+        }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread { grantMic(request) }
@@ -310,6 +319,14 @@ class MainActivity : Activity() {
 
     // زرار الرجوع: يسأل تخرج ولا لأ
     override fun onBackPressed() {
+        // الأول نسيب الصفحة تقفل اللوحة المفتوحة أو ترجع لشاشة الاتصال
+        web.evaluateJavascript("(window.nqBack && nqBack()) ? 1 : 0") { handled ->
+            if (handled == "1") return@evaluateJavascript
+            askExit()
+        }
+    }
+
+    private fun askExit() {
         web.evaluateJavascript("(window.NQPhone && NQPhone.session) ? 1 : 0") { inCall ->
             val msg = if (inCall == "1") "في مكالمة شغّالة. لو خرجت المكالمة هتقفل ومش هتستقبل مكالمات."
                       else "لو خرجت مش هتستقبل مكالمات لحد ما تفتح التطبيق تاني."
@@ -481,10 +498,16 @@ class MainActivity : Activity() {
         }
     }
 
+    // لينك من الصفحة يتفتح بره بس لو نوعه آمن (مش intent: ولا file: ولا content:)
+    private val safeSchemes = setOf("http", "https", "tel", "mailto", "sms", "smsto", "whatsapp", "geo")
+    fun openSafe(url: String): Boolean {
+        val u = try { Uri.parse(url) } catch (e: Exception) { null } ?: return false
+        if ((u.scheme ?: "").lowercase() !in safeSchemes) return false
+        return try { startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
+    }
+
     inner class Bridge {
-        @JavascriptInterface fun openUrl(u: String) = runOnUiThread {
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
-        }
+        @JavascriptInterface fun openUrl(u: String) = runOnUiThread { openSafe(u) }
         @JavascriptInterface fun copyText(t: String) = runOnUiThread {
             (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("NQ", t))
         }
@@ -632,8 +655,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) { false }
         // يفتح رابط بره التطبيق (واتساب wa.me، خرايط…)
         @JavascriptInterface fun openLink(url: String) = runOnUiThread {
-            try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            catch (_: Exception) { android.widget.Toast.makeText(this@MainActivity, "واتساب مش متسطب", android.widget.Toast.LENGTH_SHORT).show() }
+            if (!openSafe(url)) android.widget.Toast.makeText(this@MainActivity, "مقدرتش أفتح اللينك ده", android.widget.Toast.LENGTH_SHORT).show()
         }
         // تنبيه على الموبايل (عميل فاتك، متابعة، عميل جديد، الخط واقف)
         @JavascriptInterface fun notify(id: Int, title: String, text: String) {

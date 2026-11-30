@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -337,17 +338,19 @@ def get_manual(month: str = ""):
 @router.post("/app/goals")
 async def app_goals(request: Request):
     b = await request.json()
-    ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not ext.isdigit() or not CTX["check_ext"](ext, pw):
-        return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
-    out = {}
-    for kind in ("day", "month", "quarter"):
-        p = progress(kind)
-        me = next((r for r in p["reps"] if r["ext"] == ext), None)
-        team = None
-        if me and me["team"]:
-            team = next((t for t in p["teams"] if t["id"] == me["team"]), None)
-        out[kind] = {"from": p["from"], "to": p["to"], "elapsed": p["elapsed"], "me": me, "team": team,
-                     "remDays": p["remDays"], "holidays": p["holidays"]}
-    out["plan"] = load()["plan"]
-    return JSONResponse({"metrics": METRICS, **out}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
+        if not ext.isdigit() or not CTX["check_ext"](ext, pw):
+            return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
+        out = {}
+        for kind in ("day", "month", "quarter"):
+            p = progress(kind)
+            me = next((r for r in p["reps"] if r["ext"] == ext), None)
+            team = None
+            if me and me["team"]:
+                team = next((t for t in p["teams"] if t["id"] == me["team"]), None)
+            out[kind] = {"from": p["from"], "to": p["to"], "elapsed": p["elapsed"], "me": me, "team": team,
+                         "remDays": p["remDays"], "holidays": p["holidays"]}
+        out["plan"] = load()["plan"]
+        return JSONResponse({"metrics": METRICS, **out}, headers=HDR)
+    return await run_in_threadpool(_work)

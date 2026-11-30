@@ -102,6 +102,9 @@ async def app_diag(request: Request):
     except (ValueError, KeyError, TypeError):
         return JSONResponse({"detail": "bad request"}, 400, headers=HDR)
     now = time.time()
+    if len(EXT_RATE) > 1000:   # تنضيف التحويلات اللي ماعتتش بتبعت
+        for k in [k for k, v in EXT_RATE.items() if not v or now - v[-1] > 600]:
+            EXT_RATE.pop(k, None)
     EXT_RATE[ext] = [t for t in EXT_RATE.get(ext, []) if now - t < 600]
     if len(EXT_RATE[ext]) >= 30:   # أكتر من 30 طلب في 10 دقايق من نفس التحويلة
         return JSONResponse({"detail": "كتير"}, 429, headers=HDR)

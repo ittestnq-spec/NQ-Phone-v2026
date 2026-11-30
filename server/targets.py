@@ -9,6 +9,7 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -159,38 +160,44 @@ async def _auth(request: Request):
 @router.post("/app/targets")
 async def app_targets(request: Request):
     b, ext = await _auth(request)
-    today = dt.datetime.now(CTX["tz"]).date()
-    f, t = str(today - dt.timedelta(days=7)), str(today + dt.timedelta(days=30))
-    items = with_done([x for x in load() if x["ext"] == ext and f <= x["date"] <= t])
-    return JSONResponse({"items": items}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        today = dt.datetime.now(CTX["tz"]).date()
+        f, t = str(today - dt.timedelta(days=7)), str(today + dt.timedelta(days=30))
+        items = with_done([x for x in load() if x["ext"] == ext and f <= x["date"] <= t])
+        return JSONResponse({"items": items}, headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 @router.post("/app/targets/add")
 async def app_targets_add(request: Request):
     b, ext = await _auth(request)
-    rows = b.get("items") if isinstance(b.get("items"), list) else [b.get("item") or {}]
-    if len(rows) > 1000:
-        raise HTTPException(400, "الملف كبير — 1000 عميل بالكتير مرة واحدة")
-    added = add_items([{**it, "ext": ext} for it in rows], "app:" + ext)
-    return JSONResponse({"item": added[0] if added else None, "added": len(added), "skipped": len(rows) - len(added)},
-                        headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        rows = b.get("items") if isinstance(b.get("items"), list) else [b.get("item") or {}]
+        if len(rows) > 1000:
+            raise HTTPException(400, "الملف كبير — 1000 عميل بالكتير مرة واحدة")
+        added = add_items([{**it, "ext": ext} for it in rows], "app:" + ext)
+        return JSONResponse({"item": added[0] if added else None, "added": len(added), "skipped": len(rows) - len(added)},
+                            headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 @router.post("/app/targets/update")
 async def app_targets_update(request: Request):
     """الموظف يمسح عميل حطّه لنفسه، أو يعلّمه اتعمل/لسه بإيده"""
     b, ext = await _auth(request)
-    tid, act = str(b.get("id") or ""), str(b.get("action") or "")
-    with LOCK:
-        items = load()
-        x = next((y for y in items if y["id"] == tid and y["ext"] == ext), None)
-        if not x:
-            raise HTTPException(404, "مش موجود")
-        if act == "delete":
-            if not str(x.get("by", "")).startswith("app:"):
-                raise HTTPException(403, "العميل ده المدير حطّه — مينفعش تمسحه")
-            items.remove(x)
-        elif act in ("done", "undone"):
-            x["manualDone"] = act == "done"
-        _save(items)
-    return JSONResponse({"ok": True}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        tid, act = str(b.get("id") or ""), str(b.get("action") or "")
+        with LOCK:
+            items = load()
+            x = next((y for y in items if y["id"] == tid and y["ext"] == ext), None)
+            if not x:
+                raise HTTPException(404, "مش موجود")
+            if act == "delete":
+                if not str(x.get("by", "")).startswith("app:"):
+                    raise HTTPException(403, "العميل ده المدير حطّه — مينفعش تمسحه")
+                items.remove(x)
+            elif act in ("done", "undone"):
+                x["manualDone"] = act == "done"
+            _save(items)
+        return JSONResponse({"ok": True}, headers=HDR)
+    return await run_in_threadpool(_work)

@@ -7,7 +7,7 @@
 function toggleTheme(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;try{localStorage.setItem('nq_theme',t)}catch(e){}if(window.refresh)try{refresh()}catch(e){}}</script>
 <title>NQ Call Monitor - مراقبة مكالمات المناديب</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="static/chart.js"></script>
 <style>
 :root{
   --teal:#0F7C7A;--teal-d:#0A5654;--teal-l:#E7F3F2;--border:#D5E2E1;--text:#1C2B2A;
@@ -2598,7 +2598,7 @@ function tgTemplate(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='نموذج-تارجت.csv'; a.click();
 }
 let TG_UP=null;
-function tgLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('مش قادر أحمّل قارئ الإكسيل'));document.head.appendChild(s)})}
+function tgLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='static/xlsx.js';s.onload=ok;s.onerror=()=>no(new Error('مش قادر أحمّل قارئ الإكسيل'));document.head.appendChild(s)})}
 async function tgRead(file){
   if(!file)return; $('tgPrev').innerHTML='<div class="muted">بنقرا الملف…</div>';
   try{

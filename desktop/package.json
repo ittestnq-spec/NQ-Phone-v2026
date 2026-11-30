@@ -1,7 +1,7 @@
 {
   "name": "nq-phone",
   "productName": "NQ Phone",
-  "version": "2.4.5",
+  "version": "2.4.13",
   "description": "NQ Phone — تليفون الشركة ولوحة التحكم في برنامج واحد",
   "main": "main.js",
   "author": "NQ",
@@ -46,6 +46,16 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NQ Phone"
-    }
+    },
+    "protocols": [
+      {
+        "name": "NQ Phone",
+        "schemes": [
+          "nqcall",
+          "callto",
+          "tel"
+        ]
+      }
+    ]
   }
 }

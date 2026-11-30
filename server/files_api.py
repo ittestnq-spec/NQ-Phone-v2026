@@ -4,7 +4,6 @@ import datetime as dt
 import html
 import json
 import mimetypes
-import os
 import re
 import secrets
 import shutil
@@ -13,6 +12,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 router = APIRouter()
@@ -112,32 +112,34 @@ async def send(request: Request):
         raise HTTPException(400, "اختار هتبعت لمين")
     kind = "text" if h.get("x-kind") == "text" else "file"
     body = await request.body()
-    if not body:
-        raise HTTPException(400, "الملف فاضي")
-    if len(body) > MAX_SIZE:
-        raise HTTPException(413, "الملف أكبر من 200 ميجا")
-    fid = secrets.token_urlsafe(12)
-    now = _now()
-    it = {"id": fid, "kind": kind, "from": me, "to": to, "created": now.isoformat(),
-          "expires": (now + dt.timedelta(days=LINK_DAYS if to == "link" else KEEP_DAYS)).isoformat(),
-          "seenBy": []}
-    if kind == "text":
-        txt = body.decode("utf-8", "replace")[:20000]
-        it.update(name=(txt.strip().splitlines() or ["نص"])[0][:60], size=len(body), mime="text/plain", text=txt)
-    else:
-        name = Path(unquote(h.get("x-name", "") or "file")).name[:150] or "file"
-        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name)
-        d = _dir() / fid
-        d.mkdir()
-        (d / name).write_bytes(body)
-        it.update(name=name, size=len(body),
-                  mime=h.get("content-type") if h.get("content-type") not in (None, "", "application/octet-stream")
-                  else (mimetypes.guess_type(name)[0] or "application/octet-stream"))
-    with LOCK:
-        items = _cleanup(_load())
-        items.append(it)
-        _save(items)
-    return _public(it, me, _names())
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        if not body:
+            raise HTTPException(400, "الملف فاضي")
+        if len(body) > MAX_SIZE:
+            raise HTTPException(413, "الملف أكبر من 200 ميجا")
+        fid = secrets.token_urlsafe(12)
+        now = _now()
+        it = {"id": fid, "kind": kind, "from": me, "to": to, "created": now.isoformat(),
+              "expires": (now + dt.timedelta(days=LINK_DAYS if to == "link" else KEEP_DAYS)).isoformat(),
+              "seenBy": []}
+        if kind == "text":
+            txt = body.decode("utf-8", "replace")[:20000]
+            it.update(name=(txt.strip().splitlines() or ["نص"])[0][:60], size=len(body), mime="text/plain", text=txt)
+        else:
+            name = Path(unquote(h.get("x-name", "") or "file")).name[:150] or "file"
+            name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", name)
+            d = _dir() / fid
+            d.mkdir()
+            (d / name).write_bytes(body)
+            it.update(name=name, size=len(body),
+                      mime=h.get("content-type") if h.get("content-type") not in (None, "", "application/octet-stream")
+                      else (mimetypes.guess_type(name)[0] or "application/octet-stream"))
+        with LOCK:
+            items = _cleanup(_load())
+            items.append(it)
+            _save(items)
+        return _public(it, me, _names())
+    return await run_in_threadpool(_work)
 
 
 @router.get("/app/files/list")

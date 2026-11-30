@@ -18,6 +18,7 @@ import urllib.request
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
 router = APIRouter()
@@ -281,6 +282,11 @@ async def hook(request: Request):
     except ValueError:
         return {"ok": True}
     _hook_note(last=now(), lastOk=now(), lastErr="")
+    # المعالجة (وتنزيل الميديا من Meta) في thread — عشان السيرفر مايقفش لباقي الموظفين
+    return await run_in_threadpool(_process_hook, data)
+
+
+def _process_hook(data: dict) -> dict:
     for ent in data.get("entry") or []:
         for ch in ent.get("changes") or []:
             v = ch.get("value") or {}
@@ -520,12 +526,12 @@ async def api_verify(request: Request):
     act = str(b.get("action") or "")
     if act == "request":
         method = "VOICE" if str(b.get("method") or "").upper() == "VOICE" else "SMS"
-        return {"ok": True, **graph("POST", f"{c['phone_id']}/request_code", {"code_method": method, "language": "ar"})}
+        return {"ok": True, **(await run_in_threadpool(graph, "POST", f"{c['phone_id']}/request_code", {"code_method": method, "language": "ar"}))}
     if act == "verify":
         code = re.sub(r"\D", "", str(b.get("code") or ""))
         if len(code) != 6:
             raise HTTPException(400, "الكود 6 أرقام")
-        return {"ok": True, **graph("POST", f"{c['phone_id']}/verify_code", {"code": code})}
+        return {"ok": True, **(await run_in_threadpool(graph, "POST", f"{c['phone_id']}/verify_code", {"code": code}))}
     raise HTTPException(400, "action غلط")
 
 
@@ -536,6 +542,10 @@ async def api_repair(request: Request):
         b = await request.json()
     except Exception:  # noqa: BLE001
         b = {}
+    return await run_in_threadpool(_repair_sync, b)
+
+
+def _repair_sync(b: dict) -> dict:
     c = cfg()
     res = {}
     if c["waba"]:
@@ -586,7 +596,7 @@ async def api_send(request: Request):
     if CTX["scope"]() is not None:
         raise HTTPException(403, "الإرسال من اللوحة للمدير بس — المندوب بيبعت من التطبيق")
     b = await request.json()
-    return do_send(digits(b.get("phone")), "admin", b)
+    return await run_in_threadpool(do_send, digits(b.get("phone")), "admin", b)
 
 
 @router.post("/api/wai/assign")
@@ -655,7 +665,7 @@ async def app_send(request: Request):
     b, ext = await _auth(request)
     phone = digits(b.get("phone"))
     _mine(phone, ext)
-    return JSONResponse(do_send(phone, ext, b), headers=HDR)
+    return JSONResponse(await run_in_threadpool(do_send, phone, ext, b), headers=HDR)
 
 
 @router.post("/app/wai/upload")
@@ -669,7 +679,8 @@ async def app_upload(request: Request):
     data = await request.body()
     name = urllib.parse.unquote(request.headers.get("x-name", "file"))[:80]
     mime = request.headers.get("content-type", "") or mimetypes.guess_type(name)[0] or "application/octet-stream"
-    return JSONResponse(do_upload(phone, ext, data, name, mime, urllib.parse.unquote(q.get("caption", ""))), headers=HDR)
+    mime = re.sub(r'[^A-Za-z0-9.+/=;\- ]', "", mime)[:100] or "application/octet-stream"   # مايدخلش سطور جديدة في الطلب لـ Meta
+    return JSONResponse(await run_in_threadpool(do_upload, phone, ext, data, name, mime, urllib.parse.unquote(q.get("caption", ""))), headers=HDR)
 
 
 @router.post("/app/wai/media")

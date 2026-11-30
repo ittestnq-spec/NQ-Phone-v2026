@@ -17,6 +17,7 @@ from collections import Counter
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -929,29 +930,31 @@ def get_smtp():
 async def put_smtp(request: Request):
     """الأدمن يظبط الإيميل اللي هيبعت منه — بنجرّب الدخول قبل ما نحفظ. الباسورد عمره ما بيرجع للشاشة"""
     b = await request.json()
-    old = smtp_conf()
-    c = {"host": str(b.get("host") or "").strip()[:120], "user": str(b.get("user") or "").strip()[:160],
-         "name": str(b.get("name") or "NQ Call Center").strip()[:80], "from": str(b.get("from") or "").strip()[:160],
-         "password": str(b.get("password") or "").replace(" ", "") or (old["password"] if str(b.get("user") or "").strip() == old["user"] else "")}
-    try:
-        c["port"] = int(b.get("port") or 587)
-    except (TypeError, ValueError):
-        raise HTTPException(400, "البورت لازم يبقى رقم")
-    if not re.fullmatch(r"[\w.\-]+", c["host"]) or not c["user"]:
-        raise HTTPException(400, "اكتب السيرفر والإيميل")
-    if not c["password"]:
-        raise HTTPException(400, "اكتب الباسورد")
-    try:
-        smtp_login(c).quit()
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(400, f"السيرفر رفض الدخول — اتأكد من البيانات (Gmail لازم App Password): {str(e)[:160]}")
-    f = CTX["dir"] / "smtp.json"
-    f.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
-    try:
-        os.chmod(f, 0o600)
-    except OSError:
-        pass
-    return get_smtp()
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        old = smtp_conf()
+        c = {"host": str(b.get("host") or "").strip()[:120], "user": str(b.get("user") or "").strip()[:160],
+             "name": str(b.get("name") or "NQ Call Center").strip()[:80], "from": str(b.get("from") or "").strip()[:160],
+             "password": str(b.get("password") or "").replace(" ", "") or (old["password"] if str(b.get("user") or "").strip() == old["user"] else "")}
+        try:
+            c["port"] = int(b.get("port") or 587)
+        except (TypeError, ValueError):
+            raise HTTPException(400, "البورت لازم يبقى رقم")
+        if not re.fullmatch(r"[\w.\-]+", c["host"]) or not c["user"]:
+            raise HTTPException(400, "اكتب السيرفر والإيميل")
+        if not c["password"]:
+            raise HTTPException(400, "اكتب الباسورد")
+        try:
+            smtp_login(c).quit()
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(400, f"السيرفر رفض الدخول — اتأكد من البيانات (Gmail لازم App Password): {str(e)[:160]}")
+        f = CTX["dir"] / "smtp.json"
+        f.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+        try:
+            os.chmod(f, 0o600)
+        except OSError:
+            pass
+        return get_smtp()
+    return await run_in_threadpool(_work)
 
 
 @router.post("/api/ops/email-test")
@@ -999,23 +1002,25 @@ async def api_inbox_done(request: Request):
 @router.post("/app/inbox")
 async def app_inbox(request: Request):
     b = await request.json()
-    ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
-        return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
-    ln = lines_today().get(ext) or {"used": 0, "cap": int(settings()["cap"] or 0), "warn": False, "blocked": False}
-    try:
-        import wainbox
-        wa_unread = wainbox.unread_for(ext) if wainbox.ready() else 0
-    except Exception:  # noqa: BLE001
-        wa_unread = 0
-    d = device_of(ext)
-    me = {"ext": ext, "name": CTX["names"]().get(ext, ""), "sim": CTX["lines"]().get(ext, ""),
-          "device": d["no"] if d else None, "port": d["exts"].index(ext) if d else None,
-          "deviceUp": gateway_for(ext) == "up", **(CTX.get("sims", lambda: {})().get(ext) or {})}
-    return JSONResponse({"gateway": gateway_for(ext), "me": me, "line": ln, "waUnread": wa_unread,
-                         "callbacks": [c for c in callbacks() if c["ext"] == ext],
-                         "followups": followups(ext), "leads": [x for x in leads(ext) if not x["called"]]},
-                        headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
+        if not CTX["check_ext"](ext, pw):
+            return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
+        ln = lines_today().get(ext) or {"used": 0, "cap": int(settings()["cap"] or 0), "warn": False, "blocked": False}
+        try:
+            import wainbox
+            wa_unread = wainbox.unread_for(ext) if wainbox.ready() else 0
+        except Exception:  # noqa: BLE001
+            wa_unread = 0
+        d = device_of(ext)
+        me = {"ext": ext, "name": CTX["names"]().get(ext, ""), "sim": CTX["lines"]().get(ext, ""),
+              "device": d["no"] if d else None, "port": d["exts"].index(ext) if d else None,
+              "deviceUp": gateway_for(ext) == "up", **(CTX.get("sims", lambda: {})().get(ext) or {})}
+        return JSONResponse({"gateway": gateway_for(ext), "me": me, "line": ln, "waUnread": wa_unread,
+                             "callbacks": [c for c in callbacks() if c["ext"] == ext],
+                             "followups": followups(ext), "leads": [x for x in leads(ext) if not x["called"]]},
+                            headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 # ------------------------------------------------------------------ أحداث أجهزة الشرايح (Dinstar Event report)
@@ -1086,39 +1091,41 @@ async def gw_event(request: Request):
     if q.get("k") != gw_key() and src not in gw_ips():
         return JSONResponse({"detail": "forbidden"}, 403)
     raw = (await request.body())[:20000].decode("utf-8", "replace")
-    try:
-        data = json.loads(raw) if raw.strip()[:1] in "[{" else dict(urllib.parse.parse_qsl(raw)) or dict(q)
-    except ValueError:
-        data = {"raw": raw}
-    dev = int(q.get("d") or 0) if str(q.get("d") or "").isdigit() else 0
-    with LOCK:
-        log = _jload("gw_events.json", [])
-        log = ([{"at": now().isoformat(), "d": dev, "data": data if len(raw) < 4000 else raw[:4000]}] + log)[:80]
-        _jsave("gw_events.json", log)
-    devs = devices()
-    d = devs[dev - 1] if 1 <= dev <= len(devs) else None
-    names = CTX["names"]() if CTX.get("names") else {}
-    for port, st, txt in _port_events(data):
-        if not d or not (0 <= port < len(d["exts"])):
-            continue
-        ext = d["exts"][port]
-        key = f"sim:{ext}"
-        who = names.get(ext, "")
-        if st in ("off", "on"):   # حالة كل شريحة + آخر مرة فصلت/رجعت
-            with LOCK:
-                ss = _jload("sim_state.json", {})
-                x = ss.setdefault(ext, {})
-                if x.get("state") != st:
-                    x["since"] = now().isoformat()
-                x["state"] = st
-                x["lastDown" if st == "off" else "lastUp"] = now().isoformat()
-                x.update(device=d["name"], port=port)
-                _jsave("sim_state.json", ss)
-        if st == "off":
-            raise_alert(key, f"📵 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} اتشالت أو وقفت — {d['name']} بورت {port}")
-        elif st == "on":
-            clear_alert(key, f"📶 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} رجعت تشتغل — {d['name']} بورت {port}")
-    return {"ok": True}
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        try:
+            data = json.loads(raw) if raw.strip()[:1] in "[{" else dict(urllib.parse.parse_qsl(raw)) or dict(q)
+        except ValueError:
+            data = {"raw": raw}
+        dev = int(q.get("d") or 0) if str(q.get("d") or "").isdigit() else 0
+        with LOCK:
+            log = _jload("gw_events.json", [])
+            log = ([{"at": now().isoformat(), "d": dev, "data": data if len(raw) < 4000 else raw[:4000]}] + log)[:80]
+            _jsave("gw_events.json", log)
+        devs = devices()
+        d = devs[dev - 1] if 1 <= dev <= len(devs) else None
+        names = CTX["names"]() if CTX.get("names") else {}
+        for port, st, txt in _port_events(data):
+            if not d or not (0 <= port < len(d["exts"])):
+                continue
+            ext = d["exts"][port]
+            key = f"sim:{ext}"
+            who = names.get(ext, "")
+            if st in ("off", "on"):   # حالة كل شريحة + آخر مرة فصلت/رجعت
+                with LOCK:
+                    ss = _jload("sim_state.json", {})
+                    x = ss.setdefault(ext, {})
+                    if x.get("state") != st:
+                        x["since"] = now().isoformat()
+                    x["state"] = st
+                    x["lastDown" if st == "off" else "lastUp"] = now().isoformat()
+                    x.update(device=d["name"], port=port)
+                    _jsave("sim_state.json", ss)
+            if st == "off":
+                raise_alert(key, f"📵 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} اتشالت أو وقفت — {d['name']} بورت {port}")
+            elif st == "on":
+                clear_alert(key, f"📶 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} رجعت تشتغل — {d['name']} بورت {port}")
+        return {"ok": True}
+    return await run_in_threadpool(_work)
 
 
 @router.get("/api/ops/gw-events")

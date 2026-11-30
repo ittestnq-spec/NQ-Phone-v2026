@@ -13,7 +13,7 @@ const I = {
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24">${I[k] || I.layout}</svg>`;
-const PHONE = [['scrDial','اتصال','phone'],['scrLog','سجل المكالمات','clock'],['scrTargets','التارجت','target'],['scrStats','إنجازي','chart'],['scrPerf','أدائي','brain'],['scrChats','واتساب','chat'],['scrFiles','الملفات','folder'],['scrQR','QR','qr'],['scrSettings','الإعدادات','gear']];
+const PHONE = [['scrDial','اتصال','phone'],['scrLog','السجل','clock'],['scrTargets','التارجت','target'],['scrStats','إنجازي','chart'],['scrPerf','أدائي','brain'],['scrChats','واتساب','chat'],['scrFiles','الملفات','folder'],['scrQR','QR','qr'],['scrSettings','الإعدادات','gear']];
 const DICON = {dash:'layout',log:'list',cb:'missed',wai:'chat',report:'printer',goals:'trophy',tg:'target',appt:'cal',cf:'alert',ai:'spark',eval:'star',ins:'compass',train:'award',set:'gear'};
 const clean = s => (s || '').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/gu, '').replace(/[▾▴]/g, '').trim();
 let ph = { screen: 'scrDial', badges: {}, waHidden: true }, ds = { groups: [], locked: true }, section = 'phone', dashSeen = false;
@@ -42,6 +42,7 @@ function render() {
   $('title').textContent = t; $('crumb').textContent = c;
   // حالة التليفون
   document.querySelector('#conn .dot').classList.toggle('off', !ph.reg); const _e = (ph.ext || '').trim(), _m = _e.match(/\d{2,}/); $('connExt').textContent = (_e && _e !== '—') ? (/^تحويلة|^كود/.test(_e) && _m ? 'تحويلة ' + _m[0] : _e) : 'غير مسجّل'; $('connSt').textContent = ph.st || (ph.reg ? 'متصل بالسنترال' : 'غير متصل');
+  try { const rc = $('regChip'); rc.classList.toggle('off', !ph.reg); $('regTxt').textContent = ph.reg ? 'متصل بالسنترال' : 'مش متصل بالسنترال'; } catch (e) {}
   document.body.dataset.inCall = ph.inCall ? '1' : '0';
   const cc = $('callChip'); cc.hidden = !(ph.inCall && section !== 'phone'); cc.classList.toggle('ring', !!ph.ringing);
   $('callTxt').textContent = ph.ringing ? 'مكالمة واردة ' + (ph.callNum || '') : 'في مكالمة ' + (ph.callNum || '') + ' ' + (/^\d\d:\d\d/.test(ph.callState) ? ph.callState : '');
@@ -61,7 +62,7 @@ $('usrBtn').onclick = e => { e.stopPropagation(); $('usrMenu').hidden = !$('usrM
 document.addEventListener('click', () => { $('usrMenu').hidden = true; });
 $('dashOut').onclick = () => nqShell.dashLogout();
 $('collapse').onclick = () => { document.body.classList.toggle('mini'); const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256 }); try { localStorage.setItem('nq_mini', mini ? '1' : '') } catch (e) {} };
-try { if (localStorage.getItem('nq_mini')) { document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 60 }); } else nqShell.layout({ side: 256, top: 60 }); } catch (e) { nqShell.layout({ side: 256, top: 60 }); }
+try { if (localStorage.getItem('nq_mini')) { document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 64 }); } else nqShell.layout({ side: 256, top: 64 }); } catch (e) { nqShell.layout({ side: 256, top: 64 }); }
 nqShell.onState(s => { if (s.kind === 'phone') ph = s; else { ds = s; dashSeen = true; } render(); });
 nqShell.onSection(s => { section = s; render(); });
 nqShell.onTheme(t => { document.documentElement.dataset.theme = t; });

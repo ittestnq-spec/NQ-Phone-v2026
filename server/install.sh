@@ -7,7 +7,9 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 APP=/opt/nq-calls
 CONF=/etc/nq-calls
 DATA=/var/lib/nq-calls
-HOST=3.89.245.93.sslip.io
+# اسم السيرفر: NQ_HOST في /etc/nq-calls/env (لو اتنقلنا لدومين الشركة) وإلا الاسم الحالي
+HOST=${NQ_HOST:-$(grep -s '^NQ_HOST=' /etc/nq-calls/env | tail -1 | cut -d= -f2-)}
+HOST=${HOST:-3.89.245.93.sslip.io}
 RUN_USER=asterisk
 
 # أسرار جاية من GitHub (بتتمسح بعد القراية)

@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter()
 LOCK = threading.Lock()
@@ -191,18 +192,22 @@ async def confirm(aid: str, request: Request):
     _update(aid, f)
     it = await asyncio.to_thread(_ensure_client, aid)
     res = await asyncio.to_thread(push_crm, it)
-    return _update(aid, lambda x: x.__setitem__("crm", res))
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        return _update(aid, lambda x: x.__setitem__("crm", res))
+    return await run_in_threadpool(_work)
 
 
 @router.post("/api/appointments/{aid}/client")
 async def set_client(aid: str, request: Request):
     _guard(aid)
     b = await request.json()
-    cid = str(b.get("clientId") or "").strip()
-    if not cid.isdigit():
-        raise HTTPException(400, "اختار العميل")
-    return _update(aid, lambda x: x.update(clientId=cid, clientName=str(b.get("clientName") or "")[:200],
-                                           isPotential=bool(b.get("isPotential")), clientAuto=False))
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        cid = str(b.get("clientId") or "").strip()
+        if not cid.isdigit():
+            raise HTTPException(400, "اختار العميل")
+        return _update(aid, lambda x: x.update(clientId=cid, clientName=str(b.get("clientName") or "")[:200],
+                                               isPotential=bool(b.get("isPotential")), clientAuto=False))
+    return await run_in_threadpool(_work)
 
 
 @router.post("/api/appointments/{aid}/reject")
@@ -244,7 +249,9 @@ async def retry_crm(aid: str, request: Request):
                                              isPotential=bool(body.get("isPotential")), clientAuto=False))
     it = await asyncio.to_thread(_ensure_client, aid)
     res = await asyncio.to_thread(push_crm, it)
-    return _update(aid, lambda x: x.__setitem__("crm", res))
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        return _update(aid, lambda x: x.__setitem__("crm", res))
+    return await run_in_threadpool(_work)
 
 
 SCAN = {"running": False, "done": 0, "found": 0, "total": 0}
@@ -695,8 +702,9 @@ def get_crm():
 
 @router.put("/api/crm/settings")
 async def put_crm(request: Request):
+    b = await request.json()
     try:
-        return save_crm_settings(await request.json())
+        return await run_in_threadpool(save_crm_settings, b)   # بيجرّب الاتصال بالـ CRM — في thread
     except ValueError as e:
         raise HTTPException(400, str(e))
 

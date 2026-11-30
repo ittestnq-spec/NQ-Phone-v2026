@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 
 import pymysql
 from fastapi import FastAPI, HTTPException, Query, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 HERE = Path(__file__).resolve().parent
@@ -235,8 +236,13 @@ def _check_htpasswd(user: str, pw: str) -> str:
             if h.startswith(("$2y$", "$2b$", "$2a$")):
                 import bcrypt
                 ok = bcrypt.checkpw(pw.encode(), ("$2b$" + h[4:]).encode())
-            elif h.startswith("{SHA}"):
-                ok = _hmac.compare_digest(h[5:], base64.b64encode(hashlib.sha1(pw.encode()).digest()).decode())
+            elif h.startswith("{SHA}"):   # صيغة قديمة ضعيفة: لو الدخول صح بنحوّلها لـ bcrypt على طول
+                ok = _hmac.compare_digest(h[5:], base64.b64encode(hashlib.sha1(pw.encode(), usedforsecurity=False).digest()).decode())
+                if ok:
+                    try:
+                        _ht_set(name, pw)
+                    except Exception:  # noqa: BLE001
+                        pass
             else:
                 ok = False
         except Exception:  # noqa: BLE001
@@ -255,6 +261,9 @@ async def auth_login(request: Request):
     user, pw = str(b.get("username") or "").strip(), str(b.get("password") or "")
     ip = client_ip(request)
     now = time.time()
+    if len(LOGIN_FAILS) > 500:
+        for k in [k for k, v in LOGIN_FAILS.items() if not v or now - v[-1] > 900]:
+            LOGIN_FAILS.pop(k, None)
     LOGIN_FAILS[ip] = [t for t in LOGIN_FAILS.get(ip, []) if now - t < 900]
     if len(LOGIN_FAILS[ip]) >= 8:
         raise HTTPException(429, "محاولات كتير غلط — استنى ربع ساعة وجرّب تاني")
@@ -575,12 +584,37 @@ def _app_token(ext: str) -> str:
     return str(u.get("token") or "")
 
 
+SIP_CACHE: dict = {}   # ext -> (secret, وقت القراية) — عشان مانسألش قاعدة بيانات السنترال في كل طلب من كل تليفون
+
+
+def _sip_secret_cached(ext: str) -> str:
+    """باسورد التحويلة من FreePBX، محفوظ دقيقة واحدة (لو المدير غيّره، بياخد مفعوله خلال دقيقة)"""
+    hit = SIP_CACHE.get(ext)
+    if hit and time.time() - hit[1] < 60:
+        return hit[0]
+    rows = query("SELECT data FROM sip WHERE id=%s AND keyword='secret' LIMIT 1", (ext,),
+                 database=os.environ.get("NQ_PBX_DB", "asterisk"))
+    sec = str(rows[0]["data"]) if rows else ""
+    if len(SIP_CACHE) > 2000:
+        SIP_CACHE.clear()
+    SIP_CACHE[ext] = (sec, time.time())
+    return sec
+
+
+def _prune_fails(now: float):
+    """تنضيف عدّادات المحاولات الغلط القديمة (كانت بتكبر طول ما السيرفر شغال)"""
+    if len(FAILS) > 500:
+        for k in [k for k, v in FAILS.items() if not v or now - v[-1] > 900]:
+            FAILS.pop(k, None)
+
+
 def check_ext_password(ext: str, password: str) -> bool:
     if not re.fullmatch(r"\d{2,6}", ext or ""):
         return False
     now = time.time()
     # الحد لكل (تحويلة + IP): حد غريب بيجرّب باسوردات غلط مايقدرش يقفل التحويلة على الموظف نفسه.
     # وحد أكبر على التحويلة كلها ضد التخمين من أجهزة كتير.
+    _prune_fails(now)
     key = f"{ext}|{CLIENT_IP.get()}"
     FAILS[key] = [t for t in FAILS.get(key, []) if now - t < 900]
     FAILS[ext] = [t for t in FAILS.get(ext, []) if now - t < 900]
@@ -592,9 +626,8 @@ def check_ext_password(ext: str, password: str) -> bool:
         if not ok:
             FAILS[ext].append(now); FAILS[key].append(now)
         return ok
-    rows = query("SELECT data FROM sip WHERE id=%s AND keyword='secret' LIMIT 1", (ext,),
-                 database=os.environ.get("NQ_PBX_DB", "asterisk"))
-    ok = bool(rows) and hmac.compare_digest(str(rows[0]["data"]), password or "")
+    sec = _sip_secret_cached(ext)
+    ok = bool(sec) and hmac.compare_digest(sec, password or "")
     if not ok:
         FAILS[ext].append(now); FAILS[key].append(now)
     return ok
@@ -681,13 +714,20 @@ async def app_upload(request: Request):
         raise HTTPException(413, "الملف فاضي أو كبير جدًا")
     t = dt.datetime.fromtimestamp(start_ms / 1000, dt.timezone.utc)
     rel = Path(f"{t:%Y}/{t:%m}") / f"{direction}-{number}-{ext}-{t:%Y%m%d}-{t:%H%M%S}-sim{start_ms}{suffix}"
-    dest = SIM_DIR / rel
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(body)
-    if suffix in {".amr", ".3gp"} and shutil.which("ffmpeg"):  # صيغ مش كل خدمات التحويل بتقبلها
-        mp3 = dest.with_suffix(".mp3")
-        if subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(dest), str(mp3)]).returncode == 0:
-            dest.unlink(missing_ok=True); dest = mp3; rel = rel.with_suffix(".mp3")
+    def _store(rel: Path) -> Path:   # الكتابة والتحويل في thread — ffmpeg ممكن ياخد ثواني
+        dest = SIM_DIR / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(body)
+        if suffix in {".amr", ".3gp"} and shutil.which("ffmpeg"):  # صيغ مش كل خدمات التحويل بتقبلها
+            mp3 = dest.with_suffix(".mp3")
+            try:
+                done = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(dest), str(mp3)], timeout=120).returncode == 0
+            except subprocess.TimeoutExpired:
+                done = False
+            if done:
+                dest.unlink(missing_ok=True); rel = rel.with_suffix(".mp3")
+        return rel
+    rel = await run_in_threadpool(_store, rel)
     rec = dict(id=cid, ext=ext, number=number, start=start_ms, duration=duration, dir=direction,
                file=str(rel), uploaded=dt.datetime.now(TZ).isoformat())
     with SIM_LOCK, open(SIM_INDEX, "a", encoding="utf-8") as fh:
@@ -712,14 +752,16 @@ async def app_insight(request: Request):
     if not summary:
         return JSONResponse({"detail": "الملخص فاضي"}, 400, headers=hdr)
     meta = {k: note.get(k) for k in ("customer", "outcome", "direction", "duration")}
-    try:
+    def _ask() -> dict:
         import anthropic
-        msg = anthropic.Anthropic().messages.create(
+        msg = anthropic.Anthropic(timeout=90).messages.create(
             model=os.environ.get("NQ_CLAUDE_MODEL", "claude-sonnet-5-5"), max_tokens=3000,
             messages=[{"role": "user", "content": INSIGHT_PROMPT.format(
                 meta=json.dumps(meta, ensure_ascii=False), summary=summary, today=dt.date.today().isoformat())}])
         raw = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
-        out = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+        return json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
+    try:
+        out = await run_in_threadpool(_ask)   # الـ AI بياخد ثواني — في thread عشان السيرفر مايقفش لباقي الموظفين
     except Exception as e:  # noqa: BLE001
         m = str(e)
         if "authentication_error" in m or "x-api-key" in m:
@@ -738,6 +780,8 @@ def notes(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
 # ---------------- calls ----------------
 @app.get("/api/calls")
 def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(alias="to")):
+    if date_to < date_from or (date_to - date_from).days > 400:   # فترة كبيرة بتحمّل السنترال كله وبتهنّج السيرفر
+        raise HTTPException(400, "الفترة لازم تكون سنة أو أقل")
     # الـ CDR بيتسجّل بتوقيت السيرفر المحلي (مش UTC)
     start_a = dt.datetime.combine(date_from, dt.time.min, TZ)
     end_a = dt.datetime.combine(date_to + dt.timedelta(days=1), dt.time.min, TZ)
@@ -802,7 +846,24 @@ def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
     return out
 
 
+_SIM_CACHE: dict = {"key": None, "data": {}}
+
+
 def load_sim_calls() -> dict:
+    """سجل مكالمات الشريحة — بيتقري من الملف بس لما يتغيّر (كان بيتقري كله مع كل طلب)"""
+    try:
+        st = SIM_INDEX.stat()
+        key = (st.st_mtime_ns, st.st_size)
+    except FileNotFoundError:
+        return {}
+    if _SIM_CACHE["key"] == key:
+        return _SIM_CACHE["data"]
+    out = _read_sim_calls()
+    _SIM_CACHE.update(key=key, data=out)
+    return out
+
+
+def _read_sim_calls() -> dict:
     out = {}
     try:
         with open(SIM_INDEX, encoding="utf-8") as fh:
@@ -821,6 +882,8 @@ def rec_file(call_id: str) -> Path:
     """مسار ملف التسجيل لأي مكالمة — سنترال أو شريحة"""
     if call_id.startswith("sim-"):
         r = load_sim_calls().get(call_id)
+        if r and not in_scope(r.get("ext")):   # قائد الفريق/المندوب: مكالمات فريقه بس
+            raise HTTPException(404, "مفيش تسجيل للمكالمة دي")
         p = SIM_DIR / r["file"] if r and r.get("file") else None
         if not p or not p.exists():
             raise HTTPException(404, "ملف التسجيل مش موجود على السيرفر")
@@ -829,8 +892,13 @@ def rec_file(call_id: str) -> Path:
 
 
 def _recording_row(call_id: str) -> dict:
-    rows = query("SELECT calldate, recordingfile FROM cdr WHERE (uniqueid=%s OR linkedid=%s) AND recordingfile<>'' LIMIT 1",
+    rows = query("SELECT calldate, recordingfile, channel, dstchannel FROM cdr WHERE (uniqueid=%s OR linkedid=%s) LIMIT 50",
                  (call_id, call_id))
+    if SCOPE.get() is not None:   # قائد الفريق/المندوب: مكالمات فريقه بس (الأرقام متسلسلة وسهل تتخمّن)
+        exts = {ext_from(r["channel"]) for r in rows} | {ext_from(r["dstchannel"]) for r in rows}
+        if not any(e and in_scope(e) for e in exts):
+            raise HTTPException(404, "مفيش تسجيل للمكالمة دي")
+    rows = [r for r in rows if r["recordingfile"]]
     if not rows:
         raise HTTPException(404, "مفيش تسجيل للمكالمة دي")
     return rows[0]
@@ -840,8 +908,9 @@ def _recording_path(row: dict) -> Path:
     name = Path(row["recordingfile"]).name  # يمنع ../
     d = row["calldate"]
     p = MONITOR / f"{d:%Y}" / f"{d:%m}" / f"{d:%d}" / name
-    if not p.exists():
-        hits = list(MONITOR.glob(f"**/{name}"))
+    if not p.exists():   # ساعات الملف بيتسجّل في يوم قبله/بعده (فرق التوقيت) — بندوّر في الأيام اللي جنبه بس
+        near = [MONITOR / f"{x:%Y}" / f"{x:%m}" / f"{x:%d}" / name for x in (d - dt.timedelta(days=1), d + dt.timedelta(days=1))]
+        hits = [x for x in near if x.exists()] or [x for x in (MONITOR / name,) if x.exists()]
         if not hits:
             raise HTTPException(404, "ملف التسجيل مش موجود على السيرفر")
         p = hits[0]
@@ -946,11 +1015,12 @@ def analysis(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(
 @app.get("/api/call/{call_id}")
 def call_detail(call_id: str):
     """النص والتحليل وملاحظة المدير لمكالمة واحدة"""
-    out = {"transcript": [], "analysis": None, "supNote": (SUP_NOTES.get(call_id) or {}).get("text", "")}
+    out = {"transcript": [], "analysis": None, "supNote": ""}
     try:
-        st = rec_file(call_id).stem
+        st = rec_file(call_id).stem   # بيتأكد كمان إن المكالمة في صلاحيات اللي بيطلب
     except HTTPException:
         return out
+    out["supNote"] = (SUP_NOTES.get(call_id) or {}).get("text", "")
     for f in (ANALYSIS_DIR / (st + ".json"), ANALYSIS_DIR / (st + ".tr.json")):
         if f.exists():
             try:
@@ -1176,6 +1246,19 @@ def app_version():
 
 
 # ---------------- page ----------------
+@app.get("/static/chart.js")
+def chart_js():
+    """مكتبة الرسوم من السيرفر نفسه بدل موقع خارجي (لو الموقع اتحجب أو وقع الرسوم كانت بتختفي)"""
+    return FileResponse(HERE / "static" / "chart.umd.min.js", media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=604800"})
+
+
+@app.get("/static/xlsx.js")
+def xlsx_js():
+    return FileResponse(HERE / "static" / "xlsx.full.min.js", media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=604800"})
+
+
 @app.get("/")
 def index():
     p = HERE / "static" / "index.html"

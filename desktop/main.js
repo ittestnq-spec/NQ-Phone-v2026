@@ -15,15 +15,37 @@ const SERVER = process.env.NQ_SERVER || "https://3.89.245.93.sslip.io/phone/";
 const ORIGIN = new URL(SERVER).origin, HOST = new URL(SERVER).host;
 const PHONE_URL = ORIGIN + "/phone/", DASH_URL = process.env.NQ_DASH || ORIGIN + "/calls/";
 
-const THEMES = { light: { side: "#151C33", sym: "#C9D1E6", top: "#FFFFFF", topSym: "#1A2238" }, dark: { side: "#0A0F1E", sym: "#C9D1E6", top: "#161D33", topSym: "#C9D1E6" } };
+const THEMES = { light: { side: "#0F1B2D", sym: "#C9D1E6", top: "#FFFFFF", topSym: "#14202E" }, dark: { side: "#08111C", sym: "#C9D1E6", top: "#13202F", topSym: "#C9D1E6" } };
 // أزرار الويندوز: على القايمة الغامقة لونها زي القايمة، وفي وضع القايمة المصغّرة (بتبقى تحت الشريط العلوي) لونها زي الشريط العلوي
-function ovlOpts() { const t = THEMES[theme], mini = sideW <= 100; return { color: mini ? t.top : t.side, symbolColor: mini ? t.topSym : t.sym, height: mini ? 60 : 44 }; }
+function ovlOpts() { const t = THEMES[theme], mini = sideW <= 100; return { color: mini ? t.top : t.side, symbolColor: mini ? t.topSym : t.sym, height: mini ? 64 : 44 }; }
 function applyOverlay() { try { win && win.setTitleBarOverlay && win.setTitleBarOverlay(ovlOpts()); } catch (e) {} }
-let win = null, tray = null, quitting = false, phoneV = null, dashV = null, section = "phone", sideW = 256, topH = 60, theme = "light", noAuto = false;
+let win = null, tray = null, quitting = false, phoneV = null, dashV = null, section = "phone", sideW = 256, topH = 64, theme = "light", noAuto = false;
 let callActive = false;
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
-app.on("second-instance", () => showWin());
+// الاتصال من الـ CRM: روابط tel: و callto: و nqcall: بتفتح البرنامج (أو بتتبعت للنسخة المفتوحة) والرقم بيتكتب في شاشة الاتصال
+function numFromArgs(argv) {
+  for (const a of argv || []) {
+    const m = /^(?:tel|callto|sip|nqcall):(?:\/\/)?(?:dial\/)?(.+)$/i.exec(String(a).trim());
+    if (!m) continue;
+    let n = ""; try { n = decodeURIComponent(m[1]); } catch (e) { n = m[1]; }
+    n = n.split("@")[0].split("?")[0].replace(/[^\d+*#]/g, "").slice(0, 20);
+    if (n.replace(/\D/g, "").length >= 2) return n;
+  }
+  return "";
+}
+let pendingDial = "";
+function dialFromCrm(n) {
+  if (!n) return;
+  pendingDial = n;
+  if (win) { setSection("phone"); showWin(); }
+  const wc = phoneV && phoneV.webContents;
+  if (!wc || wc.isDestroyed() || wc.isLoading()) return;   // هيتكتب أول ما صفحة التليفون تخلص تحميل
+  pendingDial = "";
+  wc.executeJavaScript(`try{show("scrDial");NQHome.fill(${JSON.stringify(n)});const d=document.getElementById("dialNum");d&&d.focus()}catch(e){}`).catch(() => {});
+}
+app.on("second-instance", (e, argv) => { showWin(); dialFromCrm(numFromArgs(argv)); });
+pendingDial = numFromArgs(process.argv);
 app.setAppUserModelId("sa.nq.phone");
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
@@ -57,6 +79,12 @@ function bundledPhone() {
   });
 }
 
+// لينك من الصفحة: يتفتح بره بس لو نوعه آمن — مش file: ولا أي بروتوكول بيشغّل برامج على الجهاز
+const SAFE_EXT = new Set(["http:", "https:", "mailto:", "tel:", "sms:", "whatsapp:"]);
+function safeOpen(u) {
+  try { const x = new URL(u); if (SAFE_EXT.has(x.protocol)) shell.openExternal(x.toString()); else diag("main_err", "blocked link " + x.protocol); } catch (e) {}
+}
+
 // ---------- ثبات وحماية من الأعطال + سجل الأعطال ----------
 // كل حدث بيتكتب في %APPDATA%\NQ Phone\logs\YYYY-MM-DD.jsonl (آخر 14 يوم)، وبيتبعت لصفحة التليفون
 // اللي بتبعته للسيرفر (لوحة «🩺 صحة الأجهزة»). من قايمة الأيقونة: «فتح فولدر السجلات» و«بلّغ عن مشكلة».
@@ -88,6 +116,7 @@ process.on("uncaughtException", e => logErr(String(e && e.stack || e).slice(0, 3
 process.on("unhandledRejection", e => logErr(String(e && e.stack || e).slice(0, 300)));
 app.whenReady().then(() => {
   pruneLogs();
+  try { ["nqcall", "callto", "tel"].forEach(p => app.setAsDefaultProtocolClient(p)); } catch (e) {}
   diag("start", "Win " + app.getVersion(), { os: os.release(), ram: Math.round(os.totalmem() / 1048576), cpu: (os.cpus()[0] || {}).model || "" });
   const kick = () => [phoneV, dashV].forEach(v => { try { if (v && !v.webContents.isDestroyed()) v.webContents.executeJavaScript("try{window.dispatchEvent(new Event('online'));if(window.NQPhone&&NQPhone.ua&&!NQPhone.ua.isConnected())NQPhone.ua.start();}catch(e){}"); } catch (e) {} });
   try {
@@ -114,15 +143,20 @@ function mkView(url, kind) {
   v.kind = kind; v.setVisible(false);
   const wc = v.webContents;
   wc.setWindowOpenHandler(({ url: u }) => {
-    try { if (new URL(u).host === HOST) { wc.loadURL(u); return { action: "deny" }; } } catch (e) {}
-    shell.openExternal(u); return { action: "deny" };
+    try { const x = new URL(u); if (x.protocol === "https:" && x.host === HOST) { wc.loadURL(u); return { action: "deny" }; } } catch (e) {}
+    safeOpen(u); return { action: "deny" };
   });
-  wc.on("will-navigate", (e, u) => { try { const x = new URL(u); if (x.host !== HOST && /^https?:$/.test(x.protocol)) { e.preventDefault(); shell.openExternal(u); } } catch (z) {} });
+  // البرنامج مايفتحش جواه غير صفحات السيرفر بتاعنا — أي حاجة تانية تتفتح بره (لو نوعها آمن) أو تترفض
+  wc.on("will-navigate", (e, u) => {
+    let x = null; try { x = new URL(u); } catch (z) {}
+    if (x && x.protocol === "https:" && x.host === HOST) return;
+    e.preventDefault(); safeOpen(u);
+  });
   wc.on("did-fail-load", (e, code, desc, u, isMain) => {
     if (!isMain || code === -3) return;
     diag("load_fail", kind + " " + desc, { code });
     wc.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
-      `<html dir="rtl"><body style="font-family:Segoe UI,Tahoma;text-align:center;padding:90px 20px;color:#47516b;background:#f2f4f9"><div style="font-size:52px">📡</div><h2>مش قادر يوصل للسيرفر</h2><p style="opacity:.7">بيحاول تاني لوحده…</p></body></html>`));
+      `<html dir="rtl"><body style="font-family:Segoe UI,Tahoma;text-align:center;padding:90px 20px;color:#47516b;background:#f4f6f8"><div style="font-size:52px">📡</div><h2>مش قادر يوصل للسيرفر</h2><p style="opacity:.7">بيحاول تاني لوحده…</p></body></html>`));
     setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(url); }, 5000);
   });
   // لو الصفحة وقعت أو علقت: نرجّعها لوحدها من غير ما الموظف يعمل حاجة
@@ -141,7 +175,7 @@ function mkView(url, kind) {
     wc._nqHangT = setTimeout(check, 20000);
   });
   wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
-  if (kind === "phone") wc.on("did-finish-load", () => setTimeout(diagToPage, 3000));
+  if (kind === "phone") wc.on("did-finish-load", () => { setTimeout(diagToPage, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
   hotkeys(wc);
   wc.on("dom-ready", () => { applyThemeTo(v); layout(); });
   wc.loadURL(url);
@@ -189,7 +223,7 @@ function createWin() {
   const cfg = readCfg(); theme = cfg.theme === "dark" ? "dark" : "light"; section = cfg.section === "dash" ? "dash" : "phone";
   win = new BrowserWindow({
     width: 1040, height: 760, minWidth: 880, minHeight: 600, title: "NQ Phone",
-    icon: path.join(__dirname, "assets", "icon.png"), autoHideMenuBar: true, backgroundColor: theme === "dark" ? "#0E1322" : "#F2F4F9",
+    icon: path.join(__dirname, "assets", "icon.png"), autoHideMenuBar: true, backgroundColor: theme === "dark" ? "#0B1522" : "#F4F6F8",
     titleBarStyle: "hidden", titleBarOverlay: ovlOpts(),
     webPreferences: { preload: path.join(__dirname, "preload-shell.js"), contextIsolation: true, backgroundThrottling: false },
   });

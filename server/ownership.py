@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -161,61 +162,65 @@ def _auth(body: dict) -> str:
 async def check(request: Request):
     """قبل أي اتصال: هل العميل ده تبعي؟"""
     body = await request.json()
-    ext = _auth(body)
-    number = str(body.get("number") or "")
-    if len(digits(number)) < 7:
-        return JSONResponse({"allowed": True}, headers=HDR)
-    own = owner_of(number)
-    if not own or own["ext"] == ext or ext in settings()["exempt"]:
-        return JSONResponse({"allowed": True}, headers=HDR)
-    names = CTX["names"]()
-    pend = _pending(number, ext)
-    return JSONResponse({
-        "allowed": False,
-        "owner": {"ext": own["ext"], "name": names.get(own["ext"], ""), "since": own["since"], "by": own["by"],
-                  "firstCall": own["since"], "lastContact": own["lastContact"], "freeOn": own["freeOn"], "days": own["days"]},
-        "customer": _customer_name(number),
-        "pending": bool(pend), "requestedAt": pend["requestedAt"] if pend else None,
-    }, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext = _auth(body)
+        number = str(body.get("number") or "")
+        if len(digits(number)) < 7:
+            return JSONResponse({"allowed": True}, headers=HDR)
+        own = owner_of(number)
+        if not own or own["ext"] == ext or ext in settings()["exempt"]:
+            return JSONResponse({"allowed": True}, headers=HDR)
+        names = CTX["names"]()
+        pend = _pending(number, ext)
+        return JSONResponse({
+            "allowed": False,
+            "owner": {"ext": own["ext"], "name": names.get(own["ext"], ""), "since": own["since"], "by": own["by"],
+                      "firstCall": own["since"], "lastContact": own["lastContact"], "freeOn": own["freeOn"], "days": own["days"]},
+            "customer": _customer_name(number),
+            "pending": bool(pend), "requestedAt": pend["requestedAt"] if pend else None,
+        }, headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 @router.post("/app/owner/request")
 async def request_transfer(request: Request):
     """المندوب أصرّ يكلّم العميل → طلب للمشرف"""
     body = await request.json()
-    ext = _auth(body)
-    number = str(body.get("number") or "").strip()
-    reason = str(body.get("reason") or "").strip()[:1000]
-    if len(digits(number)) < 7:
-        raise HTTPException(400, "رقم العميل مش واضح")
-    if len(reason) < 3:
-        raise HTTPException(400, "اكتب سبب إنك عايز تكلّم العميل ده")
-    own = owner_of(number)
-    if not own or own["ext"] == ext:
-        return JSONResponse({"ok": True, "allowed": True}, headers=HDR)
-    names = CTX["names"]()
-    with LOCK:
-        items = _jload("conflicts.json", [])
-        old = next((x for x in items if x["status"] == "pending" and x["numberKey"] == digits(number)
-                    and str(x["newExt"]) == ext), None)
-        if old:
-            old["reason"] = reason
-            old["attempts"] = int(old.get("attempts") or 1) + 1
-            old["requestedAt"] = _now()
-            item = old
-        else:
-            item = {
-                "id": secrets.token_urlsafe(8), "status": "pending",
-                "number": number, "numberKey": digits(number),
-                "customer": str(body.get("customer") or "").strip()[:200] or _customer_name(number),
-                "firstExt": own["ext"], "firstName": names.get(own["ext"], ""),
-                "firstCall": own["since"], "lastContact": own["lastContact"], "ownerBy": own["by"],
-                "newExt": ext, "newName": names.get(ext, ""),
-                "requestedAt": _now(), "reason": reason, "attempts": 1,
-            }
-            items.append(item)
-        _jsave("conflicts.json", items)
-    return JSONResponse({"ok": True, "id": item["id"]}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext = _auth(body)
+        number = str(body.get("number") or "").strip()
+        reason = str(body.get("reason") or "").strip()[:1000]
+        if len(digits(number)) < 7:
+            raise HTTPException(400, "رقم العميل مش واضح")
+        if len(reason) < 3:
+            raise HTTPException(400, "اكتب سبب إنك عايز تكلّم العميل ده")
+        own = owner_of(number)
+        if not own or own["ext"] == ext:
+            return JSONResponse({"ok": True, "allowed": True}, headers=HDR)
+        names = CTX["names"]()
+        with LOCK:
+            items = _jload("conflicts.json", [])
+            old = next((x for x in items if x["status"] == "pending" and x["numberKey"] == digits(number)
+                        and str(x["newExt"]) == ext), None)
+            if old:
+                old["reason"] = reason
+                old["attempts"] = int(old.get("attempts") or 1) + 1
+                old["requestedAt"] = _now()
+                item = old
+            else:
+                item = {
+                    "id": secrets.token_urlsafe(8), "status": "pending",
+                    "number": number, "numberKey": digits(number),
+                    "customer": str(body.get("customer") or "").strip()[:200] or _customer_name(number),
+                    "firstExt": own["ext"], "firstName": names.get(own["ext"], ""),
+                    "firstCall": own["since"], "lastContact": own["lastContact"], "ownerBy": own["by"],
+                    "newExt": ext, "newName": names.get(ext, ""),
+                    "requestedAt": _now(), "reason": reason, "attempts": 1,
+                }
+                items.append(item)
+            _jsave("conflicts.json", items)
+        return JSONResponse({"ok": True, "id": item["id"]}, headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 # ------------------------------------------------------------------ اللوحة (المشرف)
@@ -330,54 +335,56 @@ async def put_settings(request: Request):
 async def lookup(request: Request):
     """اسم صاحب الرقم: من مكالماتنا القديمة، ولو مفيش من الـ CRM"""
     body = await request.json()
-    _auth(body)
-    number = str(body.get("number") or "")
-    d = digits(number)
-    if len(d) < 7:
-        return JSONResponse({}, headers=HDR)
-    out = {"name": _customer_name(number), "source": "calls"}
-    hit = _CRM_CACHE.get(d)
-    if not hit or time.time() - hit[0] > 600:
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        _auth(body)
+        number = str(body.get("number") or "")
+        d = digits(number)
+        if len(d) < 7:
+            return JSONResponse({}, headers=HDR)
+        out = {"name": _customer_name(number), "source": "calls"}
+        hit = _CRM_CACHE.get(d)
+        if not hit or time.time() - hit[0] > 600:
+            try:
+                c = CTX["crm"](number)
+            except Exception:  # noqa: BLE001
+                c = None
+            hit = (time.time(), c)
+            _CRM_CACHE[d] = hit
+            if len(_CRM_CACHE) > 2000:
+                _CRM_CACHE.clear()
+        if hit[1]:
+            out["crm"] = {"id": hit[1].get("id"), "name": hit[1].get("name"), "potential": hit[1].get("potential")}
+            if not out["name"]:
+                out.update(name=hit[1].get("name") or "", source="crm")
+        own = owner_of(number)
+        if own:
+            out["owner"] = {"ext": own["ext"], "name": CTX["names"]().get(own["ext"], "")}
+        allc = _history().get(d, [])
+        calls = [c for c in allc if _contacted(c)]
+        out["calls"] = len(calls)
+        names = CTX["names"]()
+        if calls:
+            out["lastCall"] = calls[-1]["time"]
+        if allc:   # بطاقة العميل: آخر مكالمة وآخر ملاحظة
+            lc = allc[-1]
+            out["last"] = {"time": lc["time"], "dir": lc.get("dir"), "status": lc.get("status"),
+                           "talkSec": lc.get("talkSec") or 0, "by": names.get(str(lc["ext"]), str(lc["ext"]))}
+            missed = 0
+            for c in reversed(allc):
+                if c.get("status") == "تم الرد":
+                    break
+                if c.get("dir") == "in":
+                    missed += 1
+            out["missedInRow"] = missed
+        nt = next((c for c in reversed(allc) if c.get("note")), None)
+        if nt:
+            n = nt["note"]
+            out["note"] = {"time": nt["time"], "by": names.get(str(nt["ext"]), str(nt["ext"])),
+                           "outcome": n.get("outcome") or "", "summary": (n.get("summary") or "")[:400],
+                           "followUp": n.get("followUp") or ""}
         try:
-            c = CTX["crm"](number)
-        except Exception:  # noqa: BLE001
-            c = None
-        hit = (time.time(), c)
-        _CRM_CACHE[d] = hit
-        if len(_CRM_CACHE) > 2000:
-            _CRM_CACHE.clear()
-    if hit[1]:
-        out["crm"] = {"id": hit[1].get("id"), "name": hit[1].get("name"), "potential": hit[1].get("potential")}
-        if not out["name"]:
-            out.update(name=hit[1].get("name") or "", source="crm")
-    own = owner_of(number)
-    if own:
-        out["owner"] = {"ext": own["ext"], "name": CTX["names"]().get(own["ext"], "")}
-    allc = _history().get(d, [])
-    calls = [c for c in allc if _contacted(c)]
-    out["calls"] = len(calls)
-    names = CTX["names"]()
-    if calls:
-        out["lastCall"] = calls[-1]["time"]
-    if allc:   # بطاقة العميل: آخر مكالمة وآخر ملاحظة
-        lc = allc[-1]
-        out["last"] = {"time": lc["time"], "dir": lc.get("dir"), "status": lc.get("status"),
-                       "talkSec": lc.get("talkSec") or 0, "by": names.get(str(lc["ext"]), str(lc["ext"]))}
-        missed = 0
-        for c in reversed(allc):
-            if c.get("status") == "تم الرد":
-                break
-            if c.get("dir") == "in":
-                missed += 1
-        out["missedInRow"] = missed
-    nt = next((c for c in reversed(allc) if c.get("note")), None)
-    if nt:
-        n = nt["note"]
-        out["note"] = {"time": nt["time"], "by": names.get(str(nt["ext"]), str(nt["ext"])),
-                       "outcome": n.get("outcome") or "", "summary": (n.get("summary") or "")[:400],
-                       "followUp": n.get("followUp") or ""}
-    try:
-        out.update(CTX["extra"](number) or {})
-    except Exception as e:  # noqa: BLE001
-        print("lookup extra failed:", e, flush=True)
-    return JSONResponse(out, headers=HDR)
+            out.update(CTX["extra"](number) or {})
+        except Exception as e:  # noqa: BLE001
+            print("lookup extra failed:", e, flush=True)
+        return JSONResponse(out, headers=HDR)
+    return await run_in_threadpool(_work)

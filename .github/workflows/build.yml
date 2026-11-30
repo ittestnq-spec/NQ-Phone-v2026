@@ -20,11 +20,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.NQ_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/nq.jks"
+            echo "NQ_KEYSTORE_FILE=$RUNNER_TEMP/nq.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::مفيش NQ_KEYSTORE_B64 في Secrets — الـ APK هيتوقّع بمفتاح مؤقت ومش هيتحدّث فوق النسخة القديمة"
+          fi
       - name: Build
+        env:
+          NQ_KEYSTORE_PASS: ${{ secrets.NQ_KEYSTORE_PASS }}
+          NQ_KEY_ALIAS: ${{ secrets.NQ_KEY_ALIAS }}
+          NQ_KEY_PASS: ${{ secrets.NQ_KEY_PASS }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :app:assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk NQPhone.apk
+          rm -f "$RUNNER_TEMP/nq.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: NQPhone-apk
@@ -34,6 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # منمسحش الـ release: فيه ملفات تانية (EXE، NQ Call) — بنستبدل الـ APK بس
+          # منمسحش الـ release: فيه ملفات تانية (EXE) — بنستبدل الـ APK بس
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "NQ Phone (latest)" --notes "آخر النسخ" --latest
           gh release upload latest NQPhone.apk --clobber

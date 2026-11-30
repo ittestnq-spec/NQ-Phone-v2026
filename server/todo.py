@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -62,34 +63,36 @@ def summary(ext: str, day: str | None = None) -> dict:
 @router.post("/app/todo")
 async def app_todo(request: Request):
     b = await request.json()
-    ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not ext.isdigit() or not CTX["check_ext"](ext, pw):
-        return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
-    day = str(b.get("date") or today())[:10]
-    act = b.get("action") or "list"
-    with LOCK:
-        data = _load(ext)
-        items = day_items(ext, data, day)
-        if act == "add":
-            text = str(b.get("text") or "").strip()[:300]
-            if text:
-                items.append({"id": secrets.token_hex(4), "text": text, "time": str(b.get("time") or "")[:5],
-                              "done": False, "doneAt": None, "at": dt.datetime.now(dt.timezone.utc).isoformat()})
-        elif act in ("toggle", "del", "edit"):
-            x = next((x for x in items if x["id"] == b.get("id")), None)
-            if x and act == "toggle":
-                x["done"] = not x.get("done")
-                x["doneAt"] = dt.datetime.now(dt.timezone.utc).isoformat() if x["done"] else None
-            elif x and act == "del":
-                items.remove(x)
-            elif x and act == "edit":
-                x["text"] = str(b.get("text") or x["text"]).strip()[:300]
-                x["time"] = str(b.get("time") if b.get("time") is not None else x.get("time") or "")[:5]
-        if act != "list":
-            items.sort(key=lambda x: (x.get("done", False), x.get("time") or "99:99"))
-            data[day] = items
-            _save(ext, data)
-    return JSONResponse({"date": day, "items": items}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
+        if not ext.isdigit() or not CTX["check_ext"](ext, pw):
+            return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
+        day = str(b.get("date") or today())[:10]
+        act = b.get("action") or "list"
+        with LOCK:
+            data = _load(ext)
+            items = day_items(ext, data, day)
+            if act == "add":
+                text = str(b.get("text") or "").strip()[:300]
+                if text:
+                    items.append({"id": secrets.token_hex(4), "text": text, "time": str(b.get("time") or "")[:5],
+                                  "done": False, "doneAt": None, "at": dt.datetime.now(dt.timezone.utc).isoformat()})
+            elif act in ("toggle", "del", "edit"):
+                x = next((x for x in items if x["id"] == b.get("id")), None)
+                if x and act == "toggle":
+                    x["done"] = not x.get("done")
+                    x["doneAt"] = dt.datetime.now(dt.timezone.utc).isoformat() if x["done"] else None
+                elif x and act == "del":
+                    items.remove(x)
+                elif x and act == "edit":
+                    x["text"] = str(b.get("text") or x["text"]).strip()[:300]
+                    x["time"] = str(b.get("time") if b.get("time") is not None else x.get("time") or "")[:5]
+            if act != "list":
+                items.sort(key=lambda x: (x.get("done", False), x.get("time") or "99:99"))
+                data[day] = items
+                _save(ext, data)
+        return JSONResponse({"date": day, "items": items}, headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 @router.get("/api/todo")

@@ -9,6 +9,7 @@ import urllib.parse
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 
 router = APIRouter()
@@ -109,13 +110,15 @@ async def put_wa(request: Request):
 async def wa_file(request: Request):
     name = re.sub(r"[^\w.\- ()؀-ۿ]", "_", urllib.parse.unquote(request.headers.get("x-name", "file")))[:80] or "file"
     data = await request.body()
-    if not data:
-        raise HTTPException(400, "الملف فاضي")
-    if len(data) > MAX_FILE:
-        raise HTTPException(400, "الملف أكبر من 15 ميجا")
-    tok = secrets.token_urlsafe(12)
-    (_files() / tok).write_bytes(data)
-    return {"token": tok, "name": name.replace(" ", "-"), "size": len(data)}
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        if not data:
+            raise HTTPException(400, "الملف فاضي")
+        if len(data) > MAX_FILE:
+            raise HTTPException(400, "الملف أكبر من 15 ميجا")
+        tok = secrets.token_urlsafe(12)
+        (_files() / tok).write_bytes(data)
+        return {"token": tok, "name": name.replace(" ", "-"), "size": len(data)}
+    return await run_in_threadpool(_work)
 
 
 @router.get("/api/wa/stats")
@@ -152,14 +155,16 @@ def wa_public(token: str, name: str):
 @router.post("/app/wa")
 async def app_wa(request: Request):
     b = await request.json()
-    ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
-        return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
-    if b.get("log"):
-        lg = b["log"]
-        rec = {"at": dt.datetime.now(dt.timezone.utc).isoformat(), "ext": ext, "d": digits(lg.get("number")),
-               "number": str(lg.get("number") or "")[:20], "title": str(lg.get("title") or "")[:80]}
-        with LOCK, open(CTX["dir"] / "wa-log.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        return JSONResponse({"ok": True}, headers=HDR)
-    return JSONResponse({"items": public(load()), "me": CTX["names"]().get(ext, "")}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
+        if not CTX["check_ext"](ext, pw):
+            return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
+        if b.get("log"):
+            lg = b["log"]
+            rec = {"at": dt.datetime.now(dt.timezone.utc).isoformat(), "ext": ext, "d": digits(lg.get("number")),
+                   "number": str(lg.get("number") or "")[:20], "title": str(lg.get("title") or "")[:80]}
+            with LOCK, open(CTX["dir"] / "wa-log.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            return JSONResponse({"ok": True}, headers=HDR)
+        return JSONResponse({"items": public(load()), "me": CTX["names"]().get(ext, "")}, headers=HDR)
+    return await run_in_threadpool(_work)

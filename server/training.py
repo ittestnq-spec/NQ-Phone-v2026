@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -380,11 +381,13 @@ def get_training(date_from: dt.date = Query(alias="from"), date_to: dt.date = Qu
 @router.post("/app/training/check")
 async def app_check(request: Request):
     b = await request.json()
-    ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
-        raise HTTPException(401, "سجّل دخول تاني")
-    done = set_done(ext, str(b.get("item") or ""), bool(b.get("done")))
-    return JSONResponse({"done": done, "eval": evaluate_done(ext, done)}, headers={"Access-Control-Allow-Origin": "*"})
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
+        if not CTX["check_ext"](ext, pw):
+            raise HTTPException(401, "سجّل دخول تاني")
+        done = set_done(ext, str(b.get("item") or ""), bool(b.get("done")))
+        return JSONResponse({"done": done, "eval": evaluate_done(ext, done)}, headers={"Access-Control-Allow-Origin": "*"})
+    return await run_in_threadpool(_work)
 
 
 @router.post("/api/training")

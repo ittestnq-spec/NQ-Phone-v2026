@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -144,16 +145,18 @@ def eng_day_admin(eid: int, date: str):
 @router.post("/app/eng")
 async def app_eng(request: Request):
     b = await request.json()
-    ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
-        return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
-    engs = visible(ext)
-    if b.get("eid") is None:
-        return JSONResponse({"engineers": [{"id": e["id"], "name": e["name"]} for e in engs]}, headers=HDR)
-    e = next((e for e in engs if str(e["id"]) == str(b.get("eid"))), None)
-    if not e:
-        return JSONResponse({"detail": "مش مسموحلك تشوف مواعيد المهندس ده"}, 403, headers=HDR)
-    try:
-        return JSONResponse(day(e["id"], str(b.get("date") or ""), e.get("details", False)), headers=HDR)
-    except HTTPException as x:
-        return JSONResponse({"detail": x.detail}, x.status_code, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
+        if not CTX["check_ext"](ext, pw):
+            return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
+        engs = visible(ext)
+        if b.get("eid") is None:
+            return JSONResponse({"engineers": [{"id": e["id"], "name": e["name"]} for e in engs]}, headers=HDR)
+        e = next((e for e in engs if str(e["id"]) == str(b.get("eid"))), None)
+        if not e:
+            return JSONResponse({"detail": "مش مسموحلك تشوف مواعيد المهندس ده"}, 403, headers=HDR)
+        try:
+            return JSONResponse(day(e["id"], str(b.get("date") or ""), e.get("details", False)), headers=HDR)
+        except HTTPException as x:
+            return JSONResponse({"detail": x.detail}, x.status_code, headers=HDR)
+    return await run_in_threadpool(_work)

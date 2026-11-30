@@ -17,6 +17,7 @@ from collections import Counter
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 router = APIRouter()
@@ -222,120 +223,124 @@ def _top(counter: Counter, n=6):
 async def history(request: Request):
     """سجل مكالمات التحويلة من السنترال (موبايل + لاب) — عشان السجل يبقى واحد على كل الأجهزة"""
     body = await request.json()
-    ext, pw = str(body.get("ext") or ""), str(body.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
-        raise HTTPException(401, "سجّل دخول تاني")
-    days = max(1, min(int(body.get("days") or 30), 90))
-    d2 = dt.datetime.now(CTX["tz"]).date()
-    out = []
-    for c in CTX["calls"](d2 - dt.timedelta(days=days - 1), d2):
-        if str(c["ext"]) != ext:
-            continue
-        n = c.get("note") or {}
-        out.append({"id": c["id"], "number": c.get("number") or "", "direction": c["dir"], "started": c["time"],
-                    "answered": c["status"] == "تم الرد", "duration": int(c.get("talkSec") or 0),
-                    "via": "sim" if c.get("source") == "sim" else "pbx", "customer": n.get("customer") or "",
-                    "outcome": n.get("outcome") or "", "summary": n.get("summary") or "", "srv": True})
-        if len(out) >= 400:
-            break
-    return JSONResponse({"items": out}, headers=HDR)
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(body.get("ext") or ""), str(body.get("password") or "")
+        if not CTX["check_ext"](ext, pw):
+            raise HTTPException(401, "سجّل دخول تاني")
+        days = max(1, min(int(body.get("days") or 30), 90))
+        d2 = dt.datetime.now(CTX["tz"]).date()
+        out = []
+        for c in CTX["calls"](d2 - dt.timedelta(days=days - 1), d2):
+            if str(c["ext"]) != ext:
+                continue
+            n = c.get("note") or {}
+            out.append({"id": c["id"], "number": c.get("number") or "", "direction": c["dir"], "started": c["time"],
+                        "answered": c["status"] == "تم الرد", "duration": int(c.get("talkSec") or 0),
+                        "via": "sim" if c.get("source") == "sim" else "pbx", "customer": n.get("customer") or "",
+                        "outcome": n.get("outcome") or "", "summary": n.get("summary") or "", "srv": True})
+            if len(out) >= 400:
+                break
+        return JSONResponse({"items": out}, headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 @router.post("/app/me")
 async def me(request: Request):
     body = await request.json()
-    ext, pw = str(body.get("ext") or ""), str(body.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
-        raise HTTPException(401, "سجّل دخول تاني")
-    d1, d2 = _range(str(body.get("period") or "week"))
-    all_calls = [c for c in CTX["calls"](d1, d2) if str(c["ext"]) == ext]
-    rows = [r for r in CTX["analysis"](d1, d2) if str(r["call"]["ext"]) == ext]
-    rubric = {r["key"]: r["name"] for r in CTX["rubric"]()}
+    def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
+        ext, pw = str(body.get("ext") or ""), str(body.get("password") or "")
+        if not CTX["check_ext"](ext, pw):
+            raise HTTPException(401, "سجّل دخول تاني")
+        d1, d2 = _range(str(body.get("period") or "week"))
+        all_calls = [c for c in CTX["calls"](d1, d2) if str(c["ext"]) == ext]
+        rows = [r for r in CTX["analysis"](d1, d2) if str(r["call"]["ext"]) == ext]
+        rubric = {r["key"]: r["name"] for r in CTX["rubric"]()}
 
-    strengths, weaknesses, issues, outcomes = Counter(), Counter(), Counter(), Counter()
-    issue_ex: dict = {}
-    crit: dict = {}
-    scores, tips, lessons, recent = [], [], [], []
-    for r in sorted(rows, key=lambda x: x["call"]["time"], reverse=True):
-        a, c = r["analysis"] or {}, r["call"]
-        if isinstance(a.get("agent_score"), (int, float)):
-            scores.append(a["agent_score"])
-        if a.get("outcome"):
-            outcomes[a["outcome"]] += 1
-        for s in a.get("strengths") or []:
-            strengths[str(s).strip()] += 1
-        for s in a.get("weaknesses") or []:
-            weaknesses[str(s).strip()] += 1
-        for i in a.get("agent_issues") or []:
-            t = i.get("type") if isinstance(i, dict) else str(i)
-            if t:
-                issues[t] += 1
-                if isinstance(i, dict) and i.get("detail"):
-                    issue_ex.setdefault(t, []).append(i["detail"])
-        for cr in a.get("criteria") or []:
-            k = cr.get("key")
-            try:
-                crit.setdefault(k, []).append(float(cr.get("score")))
-            except (TypeError, ValueError):
-                pass
-        if a.get("coaching_tip"):
-            tips.append({"text": a["coaching_tip"], "time": c["time"], "number": c["number"]})
-        if a.get("lesson"):
-            lessons.append({"text": a["lesson"], "time": c["time"], "number": c["number"]})
-        recent.append({"id": c["id"], "time": c["time"], "number": c["number"], "dir": c.get("dir"),
-                       "customer": (c.get("note") or {}).get("customer") or "",
-                       "score": a.get("agent_score"), "outcome": a.get("outcome") or "",
-                       "summary": a.get("summary") or "", "tip": a.get("coaching_tip") or ""})
+        strengths, weaknesses, issues, outcomes = Counter(), Counter(), Counter(), Counter()
+        issue_ex: dict = {}
+        crit: dict = {}
+        scores, tips, lessons, recent = [], [], [], []
+        for r in sorted(rows, key=lambda x: x["call"]["time"], reverse=True):
+            a, c = r["analysis"] or {}, r["call"]
+            if isinstance(a.get("agent_score"), (int, float)):
+                scores.append(a["agent_score"])
+            if a.get("outcome"):
+                outcomes[a["outcome"]] += 1
+            for s in a.get("strengths") or []:
+                strengths[str(s).strip()] += 1
+            for s in a.get("weaknesses") or []:
+                weaknesses[str(s).strip()] += 1
+            for i in a.get("agent_issues") or []:
+                t = i.get("type") if isinstance(i, dict) else str(i)
+                if t:
+                    issues[t] += 1
+                    if isinstance(i, dict) and i.get("detail"):
+                        issue_ex.setdefault(t, []).append(i["detail"])
+            for cr in a.get("criteria") or []:
+                k = cr.get("key")
+                try:
+                    crit.setdefault(k, []).append(float(cr.get("score")))
+                except (TypeError, ValueError):
+                    pass
+            if a.get("coaching_tip"):
+                tips.append({"text": a["coaching_tip"], "time": c["time"], "number": c["number"]})
+            if a.get("lesson"):
+                lessons.append({"text": a["lesson"], "time": c["time"], "number": c["number"]})
+            recent.append({"id": c["id"], "time": c["time"], "number": c["number"], "dir": c.get("dir"),
+                           "customer": (c.get("note") or {}).get("customer") or "",
+                           "score": a.get("agent_score"), "outcome": a.get("outcome") or "",
+                           "summary": a.get("summary") or "", "tip": a.get("coaching_tip") or ""})
 
-    # درس المدير للموظف ده من "الدروس المستفادة" (آخر فترة اتعملت)
-    focus = None
-    for key, v in sorted((CTX["lessons"]() or {}).items(), reverse=True):
-        hit = next((x for x in (v or {}).get("by_rep") or [] if str(x.get("ext")) == ext), None)
-        if hit:
-            focus = {"focus": hit.get("focus", ""), "training": hit.get("training", ""), "period": key.replace("|", " → ")}
-            break
+        # درس المدير للموظف ده من "الدروس المستفادة" (آخر فترة اتعملت)
+        focus = None
+        for key, v in sorted((CTX["lessons"]() or {}).items(), reverse=True):
+            hit = next((x for x in (v or {}).get("by_rep") or [] if str(x.get("ext")) == ext), None)
+            if hit:
+                focus = {"focus": hit.get("focus", ""), "training": hit.get("training", ""), "period": key.replace("|", " → ")}
+                break
 
-    names = CTX["names"]()
-    conf = []
-    for x in CTX["conflicts"]():
-        mine, against = str(x.get("newExt")) == ext, str(x.get("firstExt")) == ext
-        if not (mine or against):
-            continue
-        conf.append({"id": x["id"], "side": "mine" if mine else "against", "status": x["status"],
-                     "customer": x.get("customer") or "", "number": x.get("number") or "",
-                     "other": names.get(str(x["firstExt"] if mine else x["newExt"]), ""),
-                     "otherExt": str(x["firstExt"] if mine else x["newExt"]),
-                     "reason": x.get("reason") or "", "requestedAt": x.get("requestedAt"),
-                     "decidedAt": x.get("decidedAt")})
-    conf.sort(key=lambda v: (v["status"] != "pending", -(_ts(v["decidedAt"] or v["requestedAt"]))))
+        names = CTX["names"]()
+        conf = []
+        for x in CTX["conflicts"]():
+            mine, against = str(x.get("newExt")) == ext, str(x.get("firstExt")) == ext
+            if not (mine or against):
+                continue
+            conf.append({"id": x["id"], "side": "mine" if mine else "against", "status": x["status"],
+                         "customer": x.get("customer") or "", "number": x.get("number") or "",
+                         "other": names.get(str(x["firstExt"] if mine else x["newExt"]), ""),
+                         "otherExt": str(x["firstExt"] if mine else x["newExt"]),
+                         "reason": x.get("reason") or "", "requestedAt": x.get("requestedAt"),
+                         "decidedAt": x.get("decidedAt")})
+        conf.sort(key=lambda v: (v["status"] != "pending", -(_ts(v["decidedAt"] or v["requestedAt"]))))
 
-    appts = []
-    for it in CTX["appointments"]():
-        if str(it.get("ext")) != ext:
-            continue
-        crm = it.get("crm") or {}
-        appts.append({"id": it["id"], "status": it["status"], "customer": it.get("customer") or "",
-                      "number": it.get("number") or "", "date": it.get("date"), "time": it.get("time"),
-                      "kind": it.get("kind") or "", "created": it.get("created"),
-                      "crm": {"ok": crm.get("ok"), "msg": (crm.get("msg") or "")[:200], "pending": crm.get("pending")} if crm else None})
-    appts.sort(key=lambda v: (v["status"] != "pending", v.get("date") or "", v.get("time") or ""), reverse=False)
+        appts = []
+        for it in CTX["appointments"]():
+            if str(it.get("ext")) != ext:
+                continue
+            crm = it.get("crm") or {}
+            appts.append({"id": it["id"], "status": it["status"], "customer": it.get("customer") or "",
+                          "number": it.get("number") or "", "date": it.get("date"), "time": it.get("time"),
+                          "kind": it.get("kind") or "", "created": it.get("created"),
+                          "crm": {"ok": crm.get("ok"), "msg": (crm.get("msg") or "")[:200], "pending": crm.get("pending")} if crm else None})
+        appts.sort(key=lambda v: (v["status"] != "pending", v.get("date") or "", v.get("time") or ""), reverse=False)
 
-    answered = [c for c in all_calls if c.get("status") == "تم الرد"]
-    return JSONResponse({
-        "period": {"from": str(d1), "to": str(d2)},
-        "summary": {"calls": len(all_calls), "answered": len(answered),
-                    "talkSec": sum(int(c.get("talkSec") or 0) for c in all_calls),
-                    "analyzed": len(rows), "avgScore": round(sum(scores) / len(scores)) if scores else None,
-                    "outcomes": dict(outcomes)},
-        "criteria": [{"key": k, "name": rubric.get(k, k), "avg": round(sum(v) / len(v), 1)}
-                     for k, v in crit.items() if v],
-        "strengths": _top(strengths), "weaknesses": _top(weaknesses),
-        "issues": [{"type": t, "count": n, "examples": issue_ex.get(t, [])[:3]} for t, n in issues.most_common(8)],
-        "tips": tips[:6], "lessons": lessons[:6], "focus": focus, "training": CTX["training"](ext),
-        "calls": recent[:25],
-        "conflicts": conf[:30],
-        "appointments": appts[:40],
-    }, headers=HDR)
+        answered = [c for c in all_calls if c.get("status") == "تم الرد"]
+        return JSONResponse({
+            "period": {"from": str(d1), "to": str(d2)},
+            "summary": {"calls": len(all_calls), "answered": len(answered),
+                        "talkSec": sum(int(c.get("talkSec") or 0) for c in all_calls),
+                        "analyzed": len(rows), "avgScore": round(sum(scores) / len(scores)) if scores else None,
+                        "outcomes": dict(outcomes)},
+            "criteria": [{"key": k, "name": rubric.get(k, k), "avg": round(sum(v) / len(v), 1)}
+                         for k, v in crit.items() if v],
+            "strengths": _top(strengths), "weaknesses": _top(weaknesses),
+            "issues": [{"type": t, "count": n, "examples": issue_ex.get(t, [])[:3]} for t, n in issues.most_common(8)],
+            "tips": tips[:6], "lessons": lessons[:6], "focus": focus, "training": CTX["training"](ext),
+            "calls": recent[:25],
+            "conflicts": conf[:30],
+            "appointments": appts[:40],
+        }, headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 def _ts(s) -> float:
