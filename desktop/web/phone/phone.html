@@ -1797,6 +1797,8 @@ const store = {
 /* ---------- server settings ---------- */
 const DEFAULT_SERVER = { host: "3.89.245.93.sslip.io", port: "443", path: "/ws" };
 const IS_APP = !!window.Android;
+// الآيفون (التطبيق وسفاري): تمرير صوت المكالمة على Web Audio بيطلّع المكالمة من غير صوت — بنسيبه مباشر
+const NO_WA = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const APP_VER = (() => { try { return IS_APP && Android.appVersion ? "v" + Android.appVersion() : window.NQiOS ? NQiOS.version + " · __VER__" : window.NQDesk ? "Win " + NQDesk.version() + " · __VER__" : "web __VER__"; } catch (e) { return ""; } })();
 /* تطبيق الآيفون (WKWebView): جلسة الصوت والسبيكر والإشعارات من iOS */
 function iosCall(on) { try { if (window.NQiOS) NQiOS.post("call", !!on); if (window.NQDesk) NQDesk.callState(!!on); } catch (e) {} }
@@ -1836,10 +1838,10 @@ const NQAudio = {
   last: null,
   cons: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1,
           googEchoCancellation: true, googNoiseSuppression: true, googAutoGainControl: true, googHighpassFilter: true, googTypingNoiseDetection: true },
-  on() { return NQPrefs.get("audioPro", !IS_APP); },
+  on() { return !NO_WA && NQPrefs.get("audioPro", !IS_APP); },
   // علوّ صوتك عند العميل / علوّ صوت العميل عندك (1 = زي ما هو)
-  micGain() { return +NQPrefs.get("micGain", IS_APP ? 1 : 1.4) || 1; },
-  rxGain() { return +NQPrefs.get("rxGain", IS_APP ? 1 : 1.5) || 1; },
+  micGain() { return NO_WA ? 1 : +NQPrefs.get("micGain", IS_APP ? 1 : 1.4) || 1; },
+  rxGain() { return NO_WA ? 1 : +NQPrefs.get("rxGain", IS_APP ? 1 : 1.5) || 1; },
   _cons() { const id = NQPrefs.get("micId", ""); return id ? { ...this.cons, deviceId: { exact: id } } : this.cons; },
   async _gum() { try { return await navigator.mediaDevices.getUserMedia({ audio: this._cons(), video: false }); }
     catch (e) { if (NQPrefs.get("micId", "")) { NQPrefs.set("micId", ""); return await navigator.mediaDevices.getUserMedia({ audio: this.cons, video: false }); } throw e; } },
@@ -1863,6 +1865,8 @@ const NQAudio = {
   },
   async fillSettings() {
     const mg = this.micGain(), rg = this.rxGain();
+    // الآيفون: الصوت بيمشي مباشر (Web Audio بيطلّع المكالمة صامتة) — فالتكبير والتنقية مش متاحين هناك
+    try { ["micGainR", "rxGainR", "audioPro"].forEach(id => { const r = $(id).closest(".v-vol, .switch"); if (r) r.hidden = NO_WA; }); } catch (e) {}
     $("micGainR").value = mg; $("micGainV").textContent = Math.round(mg * 100) + "%"; $("rxGainR").value = rg; $("rxGainV").textContent = Math.round(rg * 100) + "%";
     let d = []; try { d = await navigator.mediaDevices.enumerateDevices(); } catch (e) {}
     const fill = (sel, kind, cur, def) => { const L = d.filter(x => x.kind === kind && x.deviceId !== "communications"); sel.innerHTML = "";
@@ -2694,6 +2698,7 @@ const NQPhone = {
     if (!a || !b || a.isEnded() || b.isEnded() || !this.callStart) { toast("لازم يبقى فيه مكالمتين: واحدة معلّقة وواحدة شغّالة"); return; }
     if (this._merging) return; this._merging = true;
     try { if (await this.pbxConf(a, b)) return; } catch (e) {} finally { this._merging = false; }
+    if (NO_WA) { toast("المكالمة الجماعية على الآيفون محتاجة تحديث السيرفر — العميل لسه معلّق، تقدر ترجعله"); return; }
     toast("السنترال مش جاهز للمكالمة الجماعية — بجرّب من البرنامج"); return this.localMerge();
   },
   pbxConf(a, b) {
