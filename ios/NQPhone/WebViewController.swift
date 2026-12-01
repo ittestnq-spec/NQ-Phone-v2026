@@ -36,7 +36,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.isOpaque = false
         web.backgroundColor = view.backgroundColor
+        #if DEBUG
+        // Safari Web Inspector في الـ debug بس — في نسخة الستور أي حد يقدر يفتح الصفحة ويقرا الـ JS والجلسة
         if #available(iOS 16.4, *) { web.isInspectable = true }
+        #endif
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
         NSLayoutConstraint.activate([
@@ -89,7 +92,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         inCall = on
         UIDevice.current.isProximityMonitoringEnabled = on     // الشاشة تطفي لما تقرّب الموبايل من ودنك
         if on {
-            try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP])
+            try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP, .allowBluetoothA2DP])
             try? s.setActive(true)
         } else {
             try? s.overrideOutputAudioPort(.none)
@@ -99,7 +102,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     private func setSpeaker(_ on: Bool) {
         let s = AVAudioSession.sharedInstance()
-        if s.category != .playAndRecord { try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .allowBluetoothA2DP]) }
+        if s.category != .playAndRecord { try? s.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP, .allowBluetoothA2DP]) }
         try? s.setActive(true)
         try? s.overrideOutputAudioPort(on ? .speaker : .none)
     }
