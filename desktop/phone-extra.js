@@ -20,3 +20,21 @@
   });
   addEventListener('mousedown',e=>{ if(!e.target.closest('#nqCtx')) close(); }); addEventListener('blur',()=>{if(!window.__keepCtx)close()}); addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
 })();
+/* نسخ الرقم: زرار جنب الرقم في شاشة المكالمة + كليك يمين على أي رقم في السجل */
+(function(){
+  if(window.__nqCopy||!window.NQDesk) return; window.__nqCopy=1;
+  const copy=t=>{ t=String(t||'').replace(/[^\d+*#]/g,''); if(!t) return; try{ navigator.clipboard.writeText(t); toast('📋 اتنسخ '+t); }catch(e){} };
+  const n=document.getElementById('cNum');
+  if(n&&!document.getElementById('cNumCopy')){
+    const b=document.createElement('button'); b.id='cNumCopy'; b.type='button'; b.title='نسخ الرقم'; b.setAttribute('aria-label','نسخ الرقم');
+    b.style.cssText='margin-inline-start:8px;background:none;border:0;cursor:pointer;color:inherit;opacity:.7;vertical-align:middle;padding:4px;min-width:28px;min-height:28px';
+    b.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>';
+    b.onclick=e=>{ e.stopPropagation(); copy(n.textContent); };
+    n.insertAdjacentElement('afterend',b);
+  }
+  document.addEventListener('contextmenu',e=>{
+    const row=e.target.closest&&e.target.closest('#logList > *, #scrLog .card > *'); if(!row) return;
+    const m=(row.textContent||'').match(/\+?\d[\d\s]{5,}\d/); if(!m) return;
+    e.preventDefault(); copy(m[0]);
+  });
+})();

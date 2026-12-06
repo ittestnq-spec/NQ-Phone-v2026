@@ -20,7 +20,7 @@ const THEMES = { light: { side: "#0F1B2D", sym: "#C9D1E6", top: "#FFFFFF", topSy
 function ovlOpts() { const t = THEMES[theme], mini = sideW <= 100; return { color: mini ? t.top : t.side, symbolColor: mini ? t.topSym : t.sym, height: mini ? 64 : 44 }; }
 function applyOverlay() { try { win && win.setTitleBarOverlay && win.setTitleBarOverlay(ovlOpts()); } catch (e) {} }
 let win = null, tray = null, quitting = false, phoneV = null, dashV = null, section = "phone", sideW = 256, topH = 64, theme = "light", noAuto = false;
-let callActive = false;
+let callActive = false, phoneLoadedAt = Date.now();
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 // الاتصال من الـ CRM: روابط tel: و callto: و nqcall: بتفتح البرنامج (أو بتتبعت للنسخة المفتوحة) والرقم بيتكتب في شاشة الاتصال
@@ -51,6 +51,10 @@ app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
+// وضع التوافق: أجهزة كارت شاشتها بيوقع (تعريفات قديمة) بتخلّي البرنامج يهنّج — بنشغّل من غيره.
+// بيتفعّل لوحده بعد ما كارت الشاشة يقع مرتين، أو من قايمة الأيقونة.
+const NO_GPU = !!readCfg().noGpu;
+if (NO_GPU) app.disableHardwareAcceleration();
 
 protocol.registerSchemesAsPrivileged([]);
 
@@ -127,7 +131,13 @@ app.whenReady().then(() => {
   } catch (e) {}
   setInterval(kick, 60000);
   // كارت الشاشة / خدمة الصوت وقعت
-  app.on("child-process-gone", (e, d) => { if (d && d.reason !== "clean-exit") diag(d.type === "GPU" ? "gpu_gone" : "render_gone", d.type + " " + d.reason, { code: d.exitCode || 0 }); });
+  let gpuFalls = 0;
+  app.on("child-process-gone", (e, d) => { if (!d || d.reason === "clean-exit") return;
+    diag(d.type === "GPU" ? "gpu_gone" : "render_gone", d.type + " " + d.reason, { code: d.exitCode || 0, noGpu: NO_GPU ? 1 : 0 });
+    if (d.type === "GPU" && !NO_GPU && ++gpuFalls >= 2 && !readCfg().noGpu) {
+      writeCfg({ noGpu: true }); diag("main_err", "GPU crashed twice → compatibility mode next start");
+      try { new Notification({ title: "NQ Phone", body: "كارت الشاشة وقع أكتر من مرة — البرنامج هيشتغل في وضع التوافق من المرة الجاية عشان مايهنّجش." }).show(); } catch (z) {}
+    } });
   // الذاكرة كل 10 دقايق في الملف بس، ولو عالية جدًا تتبعت
   setInterval(() => {
     try { const mb = Math.round(app.getAppMetrics().reduce((a, x) => a + ((x.memory && x.memory.workingSetSize) || 0), 0) / 1024);
@@ -135,6 +145,14 @@ app.whenReady().then(() => {
       if (mb > 1500) diag("mem_high", "", { mb }); } catch (e) {}
   }, 600000);
   setInterval(diagToPage, 15000);
+  // تحديث هادي لصفحة التليفون كل 8 ساعات (لما تكون فاضية): البرنامج بيفضل مفتوح أيام، والصفحة بتتقل مع الوقت
+  setInterval(() => {
+    const wc = phoneV && phoneV.webContents;
+    if (!wc || wc.isDestroyed() || wc.isLoading() || callActive || Date.now() - phoneLoadedAt < 8 * 3600e3) return;
+    wc.executeJavaScript(`(function(){try{const on=document.querySelector(".screen.on");const d=document.getElementById("dialNum");
+      const busy=!!(window.NQPhone&&NQPhone.session)||!!(window.NQPhone&&NQPhone.held)||(d&&d.textContent.trim())||(document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))||!on||on.id!=="scrDial";
+      return !busy}catch(e){return false}})()`).then(idle => { if (idle && !callActive) { diag("reload", "idle refresh after " + Math.round((Date.now() - phoneLoadedAt) / 3600e3) + "h"); wc.reload(); } }).catch(() => {});
+  }, 15 * 60 * 1000);
 });
 
 // ---------- الشباك والـ views ----------
@@ -175,7 +193,7 @@ function mkView(url, kind) {
     wc._nqHangT = setTimeout(check, 20000);
   });
   wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
-  if (kind === "phone") wc.on("did-finish-load", () => { setTimeout(diagToPage, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
+  if (kind === "phone") wc.on("did-finish-load", () => { phoneLoadedAt = Date.now(); setTimeout(diagToPage, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
   hotkeys(wc);
   wc.on("dom-ready", () => { applyThemeTo(v); layout(); });
   wc.loadURL(url);
@@ -247,6 +265,11 @@ function createWin() {
     webPreferences: { preload: path.join(__dirname, "preload-shell.js"), contextIsolation: true, backgroundThrottling: false },
   });
   win.loadFile(path.join(__dirname, "shell", "index.html")); hotkeys(win.webContents);
+  // القائمة الجانبية علقت: نرجّعها بعد 15 ثانية (التليفون شغال في view لوحده فالمكالمة مابتتأثرش)
+  win.webContents.on("unresponsive", () => { diag("unresponsive", "shell"); clearTimeout(win._nqHangT);
+    win._nqHangT = setTimeout(() => { try { diag("reload", "shell after hang"); win.webContents.reload(); } catch (z) {} }, 15000); });
+  win.webContents.on("responsive", () => clearTimeout(win._nqHangT));
+  win.webContents.on("render-process-gone", (e, d) => { diag("render_gone", "shell " + (d && d.reason)); setTimeout(() => { try { win.webContents.reload(); } catch (z) {} }, 800); });
   phoneV = mkView(PHONE_URL, "phone"); dashV = mkView(DASH_URL, "dash");
   win.on("resize", layout); win.on("maximize", layout); win.on("unmaximize", layout);
   setWinSize(cfg.size === "large" ? "large" : "small", false);
@@ -269,13 +292,21 @@ function createTray() {
     { label: "إعادة تحميل", click: () => { phoneV && phoneV.webContents.reload(); dashV && dashV.webContents.reload(); } },
     { type: "separator" },
     { label: "📣 بلّغ عن مشكلة", click: () => { setSection("phone"); showWin(); try { phoneV.webContents.executeJavaScript("try{NQDiag.openReport()}catch(e){}"); } catch (e) {} } },
+    { label: "🔄 إعادة تشغيل البرنامج", click: () => restartApp() },
     { label: "📂 فتح فولدر السجلات", click: () => { try { fs.mkdirSync(LOG_DIR(), { recursive: true }); } catch (e) {} shell.openPath(LOG_DIR()); } },
     { type: "separator" },
+    { label: "وضع التوافق (لو البرنامج بيهنّج)", type: "checkbox", checked: NO_GPU, click: (m) => { writeCfg({ noGpu: m.checked }); diag("main_err", "compat mode " + (m.checked ? "on" : "off") + " (manual)"); restartApp(); } },
     { label: "يشتغل مع تشغيل الويندوز", type: "checkbox", checked: app.getLoginItemSettings().openAtLogin, click: (m) => app.setLoginItemSettings({ openAtLogin: m.checked, args: ["--hidden"] }) },
     { type: "separator" },
     { label: "خروج", click: () => { quitting = true; app.quit(); } },
   ]));
   tray.on("click", showWin);
+}
+
+// إعادة تشغيل نضيفة من قايمة الأيقونة — بدل ما الموظف يقفله من Task Manager. مابتقطعش مكالمة شغالة.
+function restartApp() {
+  if (callActive) { try { new Notification({ title: "NQ Phone", body: "فيه مكالمة شغالة — اقفلها الأول وبعدين أعد التشغيل." }).show(); } catch (e) {} return; }
+  diag("reload", "restart from tray"); quitting = true; app.relaunch(); app.exit(0);
 }
 
 // ---------- دخول واحد: نفس بيانات التليفون تفتح لوحة التحكم ----------
