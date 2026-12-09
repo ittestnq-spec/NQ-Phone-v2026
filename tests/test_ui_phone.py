@@ -23,7 +23,9 @@ for sid in ["scrNote", "scrChat", "scrTodo", "scrFiles", "scrQR"]:
 need("window.nqBack" in ph and "nqBack()" in (R / "app/src/main/java/sa/nq/phone/MainActivity.kt").read_text(encoding="utf-8"), "زرار الرجوع في الأندرويد مش متوصل")
 need('<div class="app-only" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px">\n    <b>الاتصال من</b>' not in ph, "«الاتصال من» لازم يظهر في كل المنصات")
 mj = (R / "desktop/main.js").read_text(encoding="utf-8")
-need("resizable: false" in mj and "SIZES" in mj and "shell:size" in mj, "حجمين الشاشة في الويندوز ناقصين")
+# الشكل 1 (v2.6.0): الشباك بقى حر بدل المقاسين المقفولين — القرار المعتمد من المستخدم
+# (تصغير حر + زوم). الاختبار القديم كان بيطلب resizable: false فاتحدّث مع القرار.
+need("resizable: true" in mj and "maximizable: true" in mj and "SIZES" in mj and "compact" in mj and "shell:size" in mj, "التصغير الحر للشاشة في الويندوز ناقص")
 need("const live = (NQPhone.liveNote" in ph, "ملاحظة المكالمة لازم تفتح شاشة الملخص")
 need("const NQBackCall" in ph and "outMenu()" in ph and "setSinkId" in ph, "رجوع المكالمة / سبيكر الكمبيوتر ناقصين")
 need("playRemote(" in ph and 'id="audCard"' in ph and 'id="remoteRaw"' in ph and "micGain()" in ph, "إعدادات جودة الصوت ناقصة")
@@ -38,8 +40,41 @@ visible = [b for b in re.findall(r"<button[^>]*>", tabs) if "more-item" not in b
 need(len(visible) == 5, f"الشريط لازم 5 تبويبات ظاهرة (لقيت {len(visible)})")
 for f in ["desktop/theme/tokens.css", "desktop/theme/phone.css", "desktop/theme/phone-desktop.css", "desktop/shell/shell.css"]:
     s = (R / f).read_text(encoding="utf-8")
-    for old in ["4361DE", "7C93FF", "40,72,220", "120,145,255"]:
+    for old in ["4361DE", "7C93FF", "40,72,220", "120,145,255", "13898C", "3B55FF", "0F1B2D"]:
         need(old.lower() not in s.lower(), f"{f}: لون قديم {old}")
 need((R / "desktop/web/phone/phone.html").read_text(encoding="utf-8") == ph, "نسخة الويندوز من phone.html مش متطابقة")
+# ===== الشكل 1 (v2.6.1): عناصر المعاينة 1-9 وعنصر 10 =====
+# الاختصارات والتركيز والكثافة والزوم في main.js
+need("NAVKEYS" in mj and "navShortcut" in mj and '"1": ["phone", "scrDial"]' in mj and '"5": ["dash", "dash"]' in mj, "اختصارات Ctrl+1..5 ناقصة في main.js")
+need("setFocusMode" in mj and "shell:focus" in mj and "420" in mj, "وضع التركيز 420px ناقص في main.js")
+need('typeof o.side === "number"' in mj and 'typeof o.top === "number"' in mj, "إصلاح shell:layout (الصفر falsy) ناقص — التركيز هيبوظ")
+need("setZoom" in mj and "setDensity" in mj and "ZOOMS" in mj, "الزوم/الكثافة ناقصين في main.js")
+need('#0F2A44' in mj and '"side": "#0F1B2D"' not in mj, "لون شريط العنوان لسه #0F1B2D")
+# الشيل: زرارا التركيز والمساعدة + النافذة + التصغير التلقائي
+sh = (R / "desktop/shell/shell.js").read_text(encoding="utf-8")
+shi = (R / "desktop/shell/index.html").read_text(encoding="utf-8")
+need('id="focusBtn"' in shi and 'id="helpBtn"' in shi and 'id="helpModal"' in shi, "زرارا التركيز والمساعدة ناقصين من الشيل")
+need("onFocus" in sh and "onMiniSide" in sh and "applyCallMini" in sh and "userHoldSide = false" in sh, "التركيز/التصغير التلقائي أثناء المكالمة ناقصين من الشيل")
+# حقن الديسكتوب فوق الصفحة المشتركة (عناصر 1-6) — كود موجود ومربوط، مش ميت
+px = (R / "desktop/phone-extra.js").read_text(encoding="utf-8")
+need(all(x in px for x in ["nqHomeToggle", "NQHome.render", "NQHistory.all()"]), "عنصر 1 (المفضلة) ناقص من phone-extra.js")
+need("nq-logacts" in px and "NQLog.render" in px and "NQBook.open" in px, "عنصر 2 (أزرار السجل) ناقص من phone-extra.js")
+need("nqWaSide" in px and "NQChat.open" in px and "nq-wa3" in px, "عنصر 3 (واتساب 3 أعمدة) ناقص من phone-extra.js")
+need("nqCallBar" in px and "nqCallAnalysis" in px and "sideMini" in px, "عنصر 4 (شريط المكالمة) ناقص من phone-extra.js")
+need("nqTargetRing" in px and "NQTargets.render" in px, "عنصر 5 (دائرة التارجت) ناقصة من phone-extra.js")
+need("nqFocusExit" in px and "focusExit" in px, "عنصر 6 (زرار الرجوع من التركيز) ناقص من phone-extra.js")
+# طبقة الديسكتوب الأخيرة + فصل المنصات (عنصر 10)
+pd = (R / "desktop/theme/phone-desktop.css").read_text(encoding="utf-8")
+need(all(x in pd for x in ["nq-wa3", "#nqCallBar", "#nqTargetRing", "#nqWaSide", "nq-home-open", "nq-focus"]), "ستايلات عناصر المعاينة ناقصة من phone-desktop.css")
+need("backdrop-filter:blur(14px)" not in pd and "backdrop-filter:blur(14px)" not in (R / "desktop/theme/phone.css").read_text(encoding="utf-8"), "لسه فيه زجاج blur(14px) في ملفات الديسكتوب")
+need("app/src/main/assets/phone.html" in pd or "فصل المنصات" in pd, "توثيق فصل المنصات ناقص من phone-desktop.css")
+# التوكينز بقت مستخدمة فعلاً: الكحلي/المائي بيتاخد منهم --n-pri و--n-call1 جوه
+# tokens.css نفسه (غيّر اللون مرة واحدة يتغيّر في كل حتة)، والحواف/المسافات/
+# حجم الأرقام الكبيرة مستخدمين في ملفات الشاشات
+tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
+need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
+_all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
+need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.1"') == 1, "النسخة لازم تبقى 2.6.1")
 for b in bad: print("✖", b)
 print("ui:", "OK" if not bad else f"{len(bad)} مشكلة"); sys.exit(1 if bad else 0)

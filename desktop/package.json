@@ -1,7 +1,7 @@
 {
   "name": "nq-phone",
   "productName": "NQ Phone",
-  "version": "2.5.0",
+  "version": "2.6.1",
   "description": "NQ Phone — تليفون الشركة ولوحة التحكم في برنامج واحد",
   "main": "main.js",
   "author": "NQ",

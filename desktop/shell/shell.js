@@ -44,6 +44,7 @@ function render() {
   document.querySelector('#conn .dot').classList.toggle('off', !ph.reg); const _e = (ph.ext || '').trim(), _m = _e.match(/\d{2,}/); $('connExt').textContent = (_e && _e !== '—') ? (/^تحويلة|^كود/.test(_e) && _m ? 'تحويلة ' + _m[0] : _e) : 'غير مسجّل'; $('connSt').textContent = ph.st || (ph.reg ? 'متصل بالسنترال' : 'غير متصل');
   try { const rc = $('regChip'); rc.classList.toggle('off', !ph.reg); $('regTxt').textContent = ph.reg ? 'متصل بالسنترال' : 'مش متصل بالسنترال'; } catch (e) {}
   document.body.dataset.inCall = ph.inCall ? '1' : '0';
+  applyCallMini();
   const cc = $('callChip'); cc.hidden = !(ph.inCall && section !== 'phone'); cc.classList.toggle('ring', !!ph.ringing);
   $('callTxt').textContent = ph.ringing ? 'مكالمة واردة ' + (ph.callNum || '') : 'في مكالمة ' + (ph.callNum || '') + ' ' + (/^\d\d:\d\d/.test(ph.callState) ? ph.callState : '');
   const wc = $('waitChip'); wc.hidden = !ph.waiting; $('waitTxt').textContent = 'مكالمة تانية بترن: ' + (ph.waitNum || '');
@@ -57,14 +58,65 @@ $('nav').addEventListener('click', e => { const b = e.target.closest('.item'); i
 $('callChip').onclick = () => { section = 'phone'; nqShell.nav('phone', 'scrDial'); render(); };
 $('waitChip').onclick = () => { section = 'phone'; nqShell.section('phone'); render(); };
 $('healthChip').onclick = () => nqShell.click('dash', '#hlPill');
+const SIZE_NAMES = { compact: 'مدمج 1024×640', small: 'صغير 1180×720', large: 'كبير 1440×880' };
 $('sizeBtn').onclick = () => nqShell.size('toggle');
-try { nqShell.onSize(k => { document.body.dataset.size = k; $('sizeBtn').title = k === 'large' ? 'صغّر الشاشة' : 'كبّر الشاشة'; }); } catch (e) {}
+try { nqShell.onSize(k => { document.body.dataset.size = k; $('sizeBtn').title = 'حجم الشاشة: ' + (SIZE_NAMES[k] || k) + ' — دوس للتبديل'; }); } catch (e) {}
+$('zoomBtn').onclick = () => nqShell.zoom('toggle');
+try { nqShell.onZoom(z => { $('zoomTxt').textContent = Math.round(z * 100) + '%'; $('zoomBtn').title = 'زوم المحتوى: ' + Math.round(z * 100) + '% — دوس للتبديل (Ctrl + / Ctrl - / Ctrl 0)'; }); } catch (e) {}
+/* الشكل 1: كثافة العرض مريح / مدمج — زرار + Ctrl+Shift+D، وبتتحفظ مع كل تشغيل */
+$('densityBtn').onclick = () => nqShell.density('toggle');
+try { nqShell.onDensity(d => { document.body.dataset.density = d; $('densityTxt').textContent = d === 'compact' ? 'مدمج' : 'مريح'; $('densityBtn').title = 'كثافة العرض: ' + (d === 'compact' ? 'مدمج' : 'مريح') + ' — دوس للتبديل (Ctrl+Shift+D)'; }); } catch (e) {}
+/* الشكل 1 (v2.6.1): القايمة تنكمش لأيقونات لوحدها تحت 1100 بكسل، وترجع لوحدها لما الشاشة تكبر.
+   الانكماش اليدوي من زرار السهم بيتلغي التلقائي لحد ما الشاشة تتغيّر تاني. */
+let autoMini = false;
+function checkAutoMini() {
+  if (document.body.classList.contains('focus')) return;
+  const narrow = window.innerWidth < 1100, mini = document.body.classList.contains('mini');
+  if (narrow && !mini) { autoMini = true; document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 64 }); }
+  else if (!narrow && autoMini && mini && !(autoMiniCall && ph.inCall)) { autoMini = false; document.body.classList.remove('mini'); nqShell.layout({ side: 256, top: 64 }); }
+}
+/* الشكل 1 (v2.6.1): تصغير تلقائي أثناء المكالمة — القايمة بس بتنكمش لأيقونات، والشباك نفسه مابيتصغّرش
+   قسراً عشان أزرار المكالمة ماتختفيش. زرار «القائمة» في شريط المكالمة العائم بيرجّعها فوراً،
+   وبترجع لوحدها لما المكالمة تخلص. تحت 1100 بكسل القايمة منكمشة أصلاً فمفيش حاجة تتعمل. */
+let autoMiniCall = false, userHoldSide = false;
+function applyCallMini() {
+  if (document.body.classList.contains('focus')) return;
+  if (ph.inCall && window.innerWidth >= 1100 && !document.body.classList.contains('mini') && !userHoldSide) {
+    autoMiniCall = true; document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 64 });
+  } else if (!ph.inCall) {
+    /* انتهت المكالمة: «ثبّت القايمة» كان معنى بس أثناء المكالمة، فبيتصفّر دايماً.
+       والقايمة بترجع مفتوحة بس لو هي اللي اتقفلت تلقائياً بسبب المكالمة. */
+    const wasAuto = autoMiniCall;
+    autoMiniCall = false; userHoldSide = false;
+    if (wasAuto && document.body.classList.contains('mini')) { document.body.classList.remove('mini'); nqShell.layout({ side: 256, top: 64 }); }
+  }
+}
+try { nqShell.onMiniSide(on => {
+  if (on) { userHoldSide = false; applyCallMini(); }
+  else { if (ph.inCall) userHoldSide = true; autoMiniCall = false; if (document.body.classList.contains('mini')) { document.body.classList.remove('mini'); nqShell.layout({ side: 256, top: 64 }); } }
+}); } catch (e) {}
+/* الشكل 1 (v2.6.1): وضع التركيز — زرار الهيدر بيدخّل، والرجوع من زرار «رجوع» جوه التليفون نفسه */
+$('focusBtn').onclick = () => nqShell.focus(true);
+try { nqShell.onFocus(on => {
+  document.body.classList.toggle('focus', !!on);
+  if (on) nqShell.layout({ side: 0, top: 44 });
+  else { const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256, top: 64 }); }
+}); } catch (e) {}
+/* الشكل 1 (v2.6.1): قائمة الاختصارات (؟) */
+function openHelp() { $('helpModal').hidden = false; }
+function closeHelp() { $('helpModal').hidden = true; }
+$('helpBtn').onclick = openHelp;
+$('helpClose').onclick = closeHelp;
+$('helpModal').addEventListener('mousedown', e => { if (e.target.id === 'helpModal') closeHelp(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('helpModal').hidden) closeHelp(); });
+window.addEventListener('resize', checkAutoMini);
 $('themeBtn').onclick = () => nqShell.theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('usrBtn').onclick = e => { e.stopPropagation(); $('usrMenu').hidden = !$('usrMenu').hidden; };
 document.addEventListener('click', () => { $('usrMenu').hidden = true; });
 $('dashOut').onclick = () => nqShell.dashLogout();
-$('collapse').onclick = () => { document.body.classList.toggle('mini'); const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256 }); try { localStorage.setItem('nq_mini', mini ? '1' : '') } catch (e) {} };
+$('collapse').onclick = () => { autoMini = false; document.body.classList.toggle('mini'); const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256 }); try { localStorage.setItem('nq_mini', mini ? '1' : '') } catch (e) {} };
 try { if (localStorage.getItem('nq_mini')) { document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 64 }); } else nqShell.layout({ side: 256, top: 64 }); } catch (e) { nqShell.layout({ side: 256, top: 64 }); }
+checkAutoMini();
 nqShell.onState(s => { if (s.kind === 'phone') ph = s; else { ds = s; dashSeen = true; } render(); });
 nqShell.onSection(s => { section = s; render(); });
 nqShell.onTheme(t => { document.documentElement.dataset.theme = t; });
@@ -80,12 +132,13 @@ function palBuild() {
   ds.groups.forEach(g => g.items.forEach(it => items.push({ v: 'dash', id: it.p, lb: clean(it.label), icon: DICON[it.p], sub: clean(g.label) || 'لوحة التحكم' })));
   if (!ds.groups.length) items.push({ v: 'dash', id: 'dash', lb: 'لوحة التحكم', icon: 'layout', sub: 'لوحة التحكم' });
   palItems = q && !items[0]?.dial ? items.filter(i => i.lb.includes(q)) : (items[0]?.dial ? [items[0]] : items);
+  if (!q || 'اختصارات لوحة المفاتيح'.includes(q) || q === '؟') palItems.push({ help: true, lb: 'اختصارات لوحة المفاتيح ؟', icon: 'list', sub: 'المساعدة' });
   palSel = 0; palDraw();
 }
 function palDraw() { $('palList').innerHTML = palItems.map((i, n) => `<button class="pi ${n === palSel ? 'sel' : ''} ${i.dial ? 'dialx' : ''}" data-n="${n}">${ic(i.icon)}<span>${i.lb}</span><small>${i.sub}</small></button>`).join('') || '<div style="padding:22px;text-align:center;color:var(--mu)">مفيش نتيجة</div>'; }
 function palOpen() { $('pal').hidden = false; nqShell.overlay(true); $('palIn').value = ''; palBuild(); setTimeout(() => $('palIn').focus(), 30); }
 function palClose() { $('pal').hidden = true; nqShell.overlay(false); }
-function palGo(i) { if (!i) return; palClose(); if (i.dial) { section = 'phone'; nqShell.dial(i.dial); } else { section = i.v; nqShell.nav(i.v, i.id); } render(); }
+function palGo(i) { if (!i) return; palClose(); if (i.help) { openHelp(); return; } if (i.dial) { section = 'phone'; nqShell.dial(i.dial); } else { section = i.v; nqShell.nav(i.v, i.id); } render(); }
 $('palIn').addEventListener('input', palBuild);
 $('palIn').addEventListener('keydown', e => { if (e.key === 'ArrowDown') { palSel = Math.min(palItems.length - 1, palSel + 1); palDraw(); e.preventDefault(); } else if (e.key === 'ArrowUp') { palSel = Math.max(0, palSel - 1); palDraw(); e.preventDefault(); } else if (e.key === 'Enter') palGo(palItems[palSel]); else if (e.key === 'Escape') palClose(); });
 $('palList').addEventListener('click', e => { const b = e.target.closest('.pi'); if (b) palGo(palItems[+b.dataset.n]); });

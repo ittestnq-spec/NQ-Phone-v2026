@@ -11,7 +11,10 @@ if (KIND === "phone") {
     version: () => ipcRenderer.sendSync("nq:version"),
     clip: () => { try { return clipboard.readText(); } catch (e) { return ""; } },
     diag: (ev) => { try { ipcRenderer.send("nq:diag", ev); } catch (e) {} },
+    sideMini: (on) => ipcRenderer.send("view:miniside", !!on),
+    focusExit: () => ipcRenderer.send("shell:focus", false),
   });
+  ipcRenderer.on("nq:focus", (e, on) => { try { document.body.classList.toggle("nq-focus", !!on); } catch (z) {} });
 }
 
 function fontCss() {

@@ -15,9 +15,9 @@ const SERVER = process.env.NQ_SERVER || "https://3.89.245.93.sslip.io/phone/";
 const ORIGIN = new URL(SERVER).origin, HOST = new URL(SERVER).host;
 const PHONE_URL = ORIGIN + "/phone/", DASH_URL = process.env.NQ_DASH || ORIGIN + "/calls/";
 
-const THEMES = { light: { side: "#0F1B2D", sym: "#C9D1E6", top: "#FFFFFF", topSym: "#14202E" }, dark: { side: "#08111C", sym: "#C9D1E6", top: "#13202F", topSym: "#C9D1E6" } };
+const THEMES = { light: { side: "#0F2A44", sym: "#C9D1E6", top: "#FFFFFF", topSym: "#14202E" }, dark: { side: "#08111C", sym: "#C9D1E6", top: "#13202F", topSym: "#C9D1E6" } };
 // أزرار الويندوز: على القايمة الغامقة لونها زي القايمة، وفي وضع القايمة المصغّرة (بتبقى تحت الشريط العلوي) لونها زي الشريط العلوي
-function ovlOpts() { const t = THEMES[theme], mini = sideW <= 100; return { color: mini ? t.top : t.side, symbolColor: mini ? t.topSym : t.sym, height: mini ? 64 : 44 }; }
+function ovlOpts() { const t = THEMES[theme], mini = sideW <= 100; return { color: mini ? t.top : t.side, symbolColor: mini ? t.topSym : t.sym, height: focusMode ? topH : (mini ? 64 : 44) }; }
 function applyOverlay() { try { win && win.setTitleBarOverlay && win.setTitleBarOverlay(ovlOpts()); } catch (e) {} }
 let win = null, tray = null, quitting = false, phoneV = null, dashV = null, section = "phone", sideW = 256, topH = 64, theme = "light", noAuto = false;
 let callActive = false, phoneLoadedAt = Date.now();
@@ -195,7 +195,7 @@ function mkView(url, kind) {
   wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
   if (kind === "phone") wc.on("did-finish-load", () => { phoneLoadedAt = Date.now(); setTimeout(diagToPage, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
   hotkeys(wc);
-  wc.on("dom-ready", () => { applyThemeTo(v); layout(); });
+  wc.on("dom-ready", () => { applyThemeTo(v); applyDensityTo(v); applyZoom(); layout(); });
   wc.loadURL(url);
   win.contentView.addChildView(v);
   return v;
@@ -214,9 +214,25 @@ function overlay(on) {
 }
 function hotkeys(wc) {
   wc.on("before-input-event", (e, i) => {
-    if (i.type === "keyDown" && (i.control || i.meta) && i.key.toLowerCase() === "k") { e.preventDefault(); send("shell:palette"); }
+    if (i.type !== "keyDown" || !(i.control || i.meta)) return;
+    if (i.key.toLowerCase() === "k") { e.preventDefault(); send("shell:palette"); }
+    else if (i.key === "=" || i.key === "+") { e.preventDefault(); setZoom("in"); }
+    else if (i.key === "-" || i.key === "_") { e.preventDefault(); setZoom("out"); }
+    else if (i.key === "0") { e.preventDefault(); setZoom("reset"); }
+    else if (i.shiftKey && i.key.toLowerCase() === "d") { e.preventDefault(); setDensity("toggle"); }
+    /* الشكل 1 (v2.6.1): اختصارات التنقل Ctrl+1..5 — 1 اتصال، 2 سجل، 3 واتساب، 4 تارجت، 5 لوحة تحكم.
+       مفيش تعارض: Ctrl+رقم مش حرف كتابة، وويندوز بيحجز Win+رقم (شريط المهام) مش Ctrl+رقم،
+       وElectron نفسه معندوش تبديل تبويبات بـ Ctrl+رقم زي المتصفح. */
+    else if (["1", "2", "3", "4", "5"].includes(i.key)) { e.preventDefault(); navShortcut(i.key); }
   });
 }
+/* التنقل من الاختصارات ومن القايمة الجانبية — نفس الدالة عشان السلوك واحد */
+const NAVKEYS = { "1": ["phone", "scrDial"], "2": ["phone", "scrLog"], "3": ["phone", "scrChats"], "4": ["phone", "scrTargets"], "5": ["dash", "dash"] };
+function navTo(view, id) {
+  setSection(view); const v = view === "dash" ? dashV : phoneV;
+  if (v && id) v.webContents.send("nq:nav", id);
+}
+function navShortcut(k) { const t = NAVKEYS[k]; if (t) navTo(t[0], t[1]); }
 function setSection(s) {
   section = s === "dash" ? "dash" : "phone"; writeCfg({ section });
   if (phoneV) phoneV.setVisible(section === "phone"); if (dashV) dashV.setVisible(section === "dash");
@@ -237,9 +253,45 @@ function setTheme(t) {
   try { dashV && dashV.webContents.executeJavaScript("try{window.refresh&&refresh()}catch(e){}").catch(() => {}); } catch (e) {}
 }
 
-/* حجمين بس للشاشة (صغير / كبير) — مش بيتكبّر ويتصغّر بالماوس عشان الشكل يفضل مظبوط */
-const SIZES = { small: { w: 1180, h: 720 }, large: { w: 1440, h: 880 } };
+/* الشكل 1: كثافة العرض — مريح / مدمج. نفس الشكل، مسافات وخط أقل درجة في المدمج.
+   بتتطبق على التليفون واللوحة والقايمة مع بعض، وبتتحفظ زي الثيم والزوم. */
+let density = "comfortable";
+function applyDensityTo(v) {
+  if (!v || v.webContents.isDestroyed()) return;
+  v.webContents.executeJavaScript(`(function(){try{document.documentElement.dataset.density='${density}'}catch(e){}})()`).catch(() => {});
+}
+function setDensity(d, save = true) {
+  if (d === "toggle") d = density === "compact" ? "comfortable" : "compact";
+  if (d !== "compact" && d !== "comfortable") return;
+  density = d; if (save) writeCfg({ density });
+  [phoneV, dashV].forEach(applyDensityTo);
+  send("shell:density", density);
+}
+
+/* مقاسات جاهزة (مدمج / صغير / كبير) — والشباك نفسه حر: بيتصغّر ويتكبّر بالماوس وبيتكبّر للآخر.
+   الحد الأدنى 1024×640 عشان التليفون واللوحة مايتكسرش شكلهم، ومفيش حد أقصى. */
+const SIZES = { compact: { w: 1024, h: 640 }, small: { w: 1180, h: 720 }, large: { w: 1440, h: 880 } };
+const SIZE_ORDER = ["compact", "small", "large"];
+const MIN_W = 1024, MIN_H = 640;
 let winSize = "small";
+/* الزوم: 80% / 90% / 100% / 110% — بيتطبق على التليفون واللوحة والقايمة، وبيتحفظ */
+const ZOOMS = [0.8, 0.9, 1, 1.1];
+let zoom = 1;
+function applyZoom() {
+  try { win && win.webContents.setZoomFactor(zoom); } catch (e) {}
+  [phoneV, dashV].forEach(v => { try { v && v.webContents.setZoomFactor(zoom); } catch (e) {} });
+  send("shell:zoom", zoom);
+}
+function setZoom(z, save = true) {
+  let i = ZOOMS.indexOf(zoom); if (i < 0) i = 2;
+  if (z === "in") i = Math.min(i + 1, ZOOMS.length - 1);
+  else if (z === "out") i = Math.max(i - 1, 0);
+  else if (z === "reset") i = 2;
+  else if (typeof z === "number" && ZOOMS.includes(z)) i = ZOOMS.indexOf(z);
+  else return;
+  zoom = ZOOMS[i]; if (save) writeCfg({ zoom });
+  applyZoom();
+}
 function fitSize(k) {
   const { screen } = require("electron");
   const wa = (win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).workArea;
@@ -247,19 +299,57 @@ function fitSize(k) {
   return { width: Math.min(z.w, wa.width), height: Math.min(z.h, wa.height), wa };
 }
 function setWinSize(k, save = true) {
-  winSize = k === "large" ? "large" : "small"; if (save) writeCfg({ size: winSize });
+  if (k === "toggle") k = SIZE_ORDER[(SIZE_ORDER.indexOf(winSize) + 1) % SIZE_ORDER.length];
+  if (!SIZES[k]) return;
+  winSize = k; if (save) writeCfg({ size: winSize });
   if (!win) return;
   const { width, height, wa } = fitSize(winSize), b = win.getBounds();
   let x = Math.round(b.x + (b.width - width) / 2), y = Math.round(b.y + (b.height - height) / 2);
   x = Math.max(wa.x, Math.min(x, wa.x + wa.width - width)); y = Math.max(wa.y, Math.min(y, wa.y + wa.height - height));
-  win.setResizable(true); win.setMinimumSize(1, 1); win.setBounds({ x, y, width, height }); win.setMinimumSize(width, height); win.setMaximumSize(width, height); win.setResizable(false);
+  try { if (win.isMaximized()) win.unmaximize(); } catch (e) {}
+  win.setResizable(true); win.setMinimumSize(MIN_W, MIN_H); win.setMaximumSize(10000, 10000);
+  win.setBounds({ x, y, width, height });
   layout(); send("shell:size", winSize);
+}
+
+/* الشكل 1 (v2.6.1): وضع التركيز — شباك 420px فيه التليفون بس، والقايمة واللوحة مخفيين.
+   مابيقطعش مكالمة شغالة: مفيش reload ولا لمس لصفحة التليفون، والخروج بيرجّع المقاس القديم زي ما كان.
+   الهندسة هنا مباشرة في main (sideW=0 وtopH=44) عشان التليفون يملا الشباك من أول لحظة،
+   من غير ما يستنى رسالة الشيل — والـ 44px اللي فوق شريط أزرار الويندوز بس، مش الهيدر. */
+let focusMode = false, prevBounds = null;
+function setFocusMode(on) {
+  if (!win || on === focusMode) return;
+  focusMode = on;
+  if (on) {
+    prevBounds = win.getBounds();
+    try { if (win.isMaximized()) win.unmaximize(); } catch (e) {}
+    setSection("phone"); showWin();
+    if (dashV) dashV.setVisible(false);
+    win.setMinimumSize(420, 560);
+    sideW = 0; topH = 44;
+    const b = win.getBounds();
+    win.setBounds({ x: b.x, y: b.y, width: 420, height: Math.max(b.height, 640) });
+    send("shell:focus", true);
+    try { phoneV && phoneV.webContents.send("nq:focus", true); } catch (e) {}
+    layout();
+  } else {
+    win.setMinimumSize(MIN_W, MIN_H);
+    sideW = 256; topH = 64;
+    if (prevBounds) win.setBounds(prevBounds);
+    if (dashV) dashV.setVisible(section === "dash");
+    send("shell:focus", false);
+    try { phoneV && phoneV.webContents.send("nq:focus", false); } catch (e) {}
+    layout();
+  }
 }
 
 function createWin() {
   const cfg = readCfg(); theme = cfg.theme === "dark" ? "dark" : "light"; section = cfg.section === "dash" ? "dash" : "phone";
+  if (typeof cfg.zoom === "number" && ZOOMS.includes(cfg.zoom)) zoom = cfg.zoom;
+  if (cfg.density === "compact") density = "compact";
+  if (SIZES[cfg.size]) winSize = cfg.size;
   win = new BrowserWindow({
-    width: 1180, height: 720, resizable: false, maximizable: false, fullscreenable: false, title: "NQ Phone",
+    width: 1180, height: 720, minWidth: MIN_W, minHeight: MIN_H, resizable: true, maximizable: true, fullscreenable: true, title: "NQ Phone",
     icon: path.join(__dirname, "assets", "icon.png"), autoHideMenuBar: true, backgroundColor: theme === "dark" ? "#0B1522" : "#F4F6F8",
     titleBarStyle: "hidden", titleBarOverlay: ovlOpts(),
     webPreferences: { preload: path.join(__dirname, "preload-shell.js"), contextIsolation: true, backgroundThrottling: false },
@@ -272,8 +362,8 @@ function createWin() {
   win.webContents.on("render-process-gone", (e, d) => { diag("render_gone", "shell " + (d && d.reason)); setTimeout(() => { try { win.webContents.reload(); } catch (z) {} }, 800); });
   phoneV = mkView(PHONE_URL, "phone"); dashV = mkView(DASH_URL, "dash");
   win.on("resize", layout); win.on("maximize", layout); win.on("unmaximize", layout);
-  setWinSize(cfg.size === "large" ? "large" : "small", false);
-  win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); send("shell:size", winSize); });
+  setWinSize(winSize, false); applyZoom(); setDensity(density, false);
+  win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); applyZoom(); setDensity(density, false); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); send("shell:size", winSize); send("shell:zoom", zoom); send("shell:density", density); });
   win.on("close", (e) => {
     if (!quitting) {
       e.preventDefault(); win.hide();
@@ -332,7 +422,7 @@ app.whenReady().then(() => {
 });
 
 // ---------- IPC ----------
-ipcMain.on("shell:layout", (e, o) => { if (o.side) sideW = o.side; if (o.top) topH = o.top; layout(); });
+ipcMain.on("shell:layout", (e, o) => { if (typeof o.side === "number") sideW = o.side; if (typeof o.top === "number") topH = o.top; layout(); });
 ipcMain.on("shell:section", (e, s) => setSection(s));
 ipcMain.on("shell:overlay", (e, on) => overlay(!!on));
 ipcMain.on("shell:dial", (e, n) => {
@@ -341,11 +431,13 @@ ipcMain.on("shell:dial", (e, n) => {
   phoneV.webContents.executeJavaScript(`try{show('scrDial');document.getElementById('dialNum').textContent=${JSON.stringify(num)};NQPhone.call(${JSON.stringify(num)})}catch(e){}`).catch(() => {});
 });
 ipcMain.on("shell:theme", (e, t) => setTheme(t));
-ipcMain.on("shell:size", (e, k) => setWinSize(k === "toggle" ? (winSize === "large" ? "small" : "large") : k));
-ipcMain.on("shell:nav", (e, o) => {
-  setSection(o.view); const v = o.view === "dash" ? dashV : phoneV;
-  if (v && o.id) v.webContents.send("nq:nav", o.id);
-});
+ipcMain.on("shell:size", (e, k) => setWinSize(k));
+ipcMain.on("shell:zoom", (e, z) => setZoom(z === "toggle" ? "in" : z));
+ipcMain.on("shell:density", (e, d) => setDensity(d));
+ipcMain.on("shell:nav", (e, o) => navTo(o.view, o.id));
+ipcMain.on("shell:focus", (e, on) => setFocusMode(!!on));
+/* تصغير القايمة أثناء المكالمة (من شريط المكالمة العائم جوه التليفون) — الشيل هو اللي بينفذ */
+ipcMain.on("view:miniside", (e, on) => send("shell:miniside", !!on));
 ipcMain.on("shell:click", (e, o) => { const v = o.view === "dash" ? dashV : phoneV; v && v.webContents.send("nq:click", o.selector); });
 ipcMain.on("shell:dashLogout", async () => {
   noAuto = true;

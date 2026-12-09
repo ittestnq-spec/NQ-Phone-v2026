@@ -6,11 +6,11 @@ html[data-nq] {
   --glass:var(--n-surface); --glass2:var(--n-surface); --glow:none;
 }
 html[data-nq] body {
-  font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif !important; background:var(--n-bg) !important; color:var(--n-text); font-size:14px;
+  font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif !important; background:var(--n-bg) !important; color:var(--n-text); font-size:var(--n-fs-body);
   &:before { display:none !important; }
   /* الهيدر والتابات بتتعوّض بالقائمة الجانبية في البرنامج */
   &.nq-embed .top, &.nq-embed .tabs { display:none !important; }
-  .wrap { max-width:1500px; padding:24px 28px 40px !important; }
+  .wrap { max-width:1500px; padding:20px 24px 32px !important; }
   .top { background:var(--n-surface) !important; color:var(--n-text) !important; border-bottom:1px solid var(--n-line) !important; backdrop-filter:none !important; }
   .top b, .top .logo { color:var(--n-text) !important; } .top .logo span { background:var(--n-pri) !important; color:#fff !important; box-shadow:none !important; }
   .tabs { background:var(--n-surface) !important; border-bottom:1px solid var(--n-line) !important; padding:0 20px !important; }
@@ -18,21 +18,21 @@ html[data-nq] body {
   .tab.active { color:var(--n-pri-text) !important; border-bottom-color:var(--n-pri) !important; background:transparent !important; }
   .tmenu { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; box-shadow:var(--n-shadow-lg) !important; backdrop-filter:none !important; }
   /* ---- الكروت ---- */
-  .filters, .ai-bar, .card, .kpi, .tm, .ai-card, .mbox, .rub-row, .pnl, .report { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; border-radius:14px !important; backdrop-filter:none !important; box-shadow:var(--n-shadow) !important; }
-  .filters { background:var(--n-surface) !important; padding:16px 18px !important; }
-  .card h3 { color:var(--n-text) !important; font-size:15px; font-weight:700; }
+  .filters, .ai-bar, .card, .kpi, .tm, .ai-card, .mbox, .rub-row, .pnl, .report { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; border-radius:var(--n-r) !important; backdrop-filter:none !important; box-shadow:var(--n-shadow) !important; }
+  .filters { background:var(--n-surface) !important; padding:14px !important; }
+  .card h3 { color:var(--n-text) !important; font-size:var(--n-fs-h); font-weight:700; }
   .f label { color:var(--n-text2) !important; font-weight:500; }
-  .f select, .f input, .ai-bar input, .mbox input, .ap-when input, .ap-in, .pnl-ta, .rub-row input, .rub-row textarea, input, select, textarea { background:var(--n-surface) !important; color:var(--n-text) !important; border:1px solid var(--n-line) !important; border-radius:10px !important; color-scheme:inherit; }
+  .f select, .f input, .ai-bar input, .mbox input, .ap-when input, .ap-in, .pnl-ta, .rub-row input, .rub-row textarea, input, select, textarea { background:var(--n-surface) !important; color:var(--n-text) !important; border:1px solid var(--n-line) !important; border-radius:var(--n-r) !important; color-scheme:inherit; }
   .f select:focus, .f input:focus, input:focus, select:focus, textarea:focus { outline:0 !important; border-color:var(--n-pri) !important; box-shadow:0 0 0 3px var(--n-pri-soft) !important; }
   input[type=checkbox], input[type=radio] { accent-color:var(--n-pri); }
-  .btn { background:var(--n-pri) !important; color:#fff !important; border-radius:10px !important; font-weight:600 !important; box-shadow:none !important; transform:none !important; }
+  .btn { background:var(--n-pri) !important; color:#fff !important; border-radius:var(--n-r) !important; font-weight:600 !important; box-shadow:none !important; transform:none !important; }
   .btn:hover { background:var(--n-pri-h) !important; }
   .btn.o { background:var(--n-surface) !important; color:var(--n-pri-text) !important; border:1px solid var(--n-line) !important; }
   .btn.o:hover { background:var(--n-pri-soft) !important; border-color:var(--n-pri) !important; }
   .btn.rec { background:var(--n-bad) !important; color:#fff !important; animation:none !important; }
   /* ---- KPI ---- */
-  .kpi { padding:18px !important; position:relative; border-top:1px solid var(--n-line) !important; }
-  .kpi:after { inset:0 auto 0 0 !important; width:4px !important; height:auto !important; border-radius:0 14px 14px 0; background:var(--n-pri) !important; right:0 !important; left:auto !important; }
+  .kpi { padding:14px !important; position:relative; border-top:1px solid var(--n-line) !important; }
+  .kpi:after { inset:0 auto 0 0 !important; width:4px !important; height:auto !important; border-radius:0 var(--n-r) var(--n-r) 0; background:var(--n-pri) !important; right:0 !important; left:auto !important; }
   .kpi.red:after { background:var(--n-bad) !important; } .kpi.green:after { background:var(--n-ok) !important; } .kpi.orange:after { background:var(--n-warn) !important; } .kpi.blue:after { background:var(--n-info) !important; }
   .kpi .v, .kpi.red .v, .kpi.green .v, .kpi.orange .v, .kpi.blue .v, .ai-score { background:none !important; -webkit-text-fill-color:currentColor !important; color:var(--n-text) !important; letter-spacing:0; font-weight:700; }
   .kpi.red .v { color:var(--n-bad-text) !important; } .kpi.green .v { color:var(--n-ok-text) !important; } .kpi.orange .v { color:var(--n-warn-text) !important; } .kpi.blue .v { color:var(--n-info) !important; }
@@ -52,7 +52,7 @@ html[data-nq] body {
   .play, .a-btn { background:var(--n-pri-soft) !important; color:var(--n-pri-text) !important; box-shadow:none !important; border:0 !important; }
   .play:hover { background:var(--n-pri) !important; color:#fff !important; } .a-btn:hover { box-shadow:none !important; background:var(--n-pri-soft) !important; }
   .a-play { background:radial-gradient(closest-side,var(--n-surface) 76%,transparent 78% 100%),conic-gradient(var(--n-pri) calc(var(--p)*1%),var(--n-line) 0) !important; box-shadow:none !important; color:var(--n-pri-text) !important; }
-  .pager button { background:var(--n-surface) !important; color:var(--n-text) !important; border:1px solid var(--n-line) !important; border-radius:8px !important; } .pager button.a { background:var(--n-pri) !important; color:#fff !important; border-color:var(--n-pri) !important; }
+  .pager button { background:var(--n-surface) !important; color:var(--n-text) !important; border:1px solid var(--n-line) !important; border-radius:var(--n-r-sm) !important; } .pager button.a { background:var(--n-pri) !important; color:#fff !important; border-color:var(--n-pri) !important; }
   .note { background:var(--n-warn-soft) !important; border:0 !important; color:var(--n-warn-text) !important; } .note pre { color:var(--n-warn-text) !important; }
   .tree, .tr { background:var(--n-surface2) !important; border-color:var(--n-line) !important; color:var(--n-text2) !important; }
   .modal { background:rgba(15,22,45,.5) !important; backdrop-filter:blur(3px) !important; } .mbox { box-shadow:var(--n-shadow-lg) !important; }
@@ -70,7 +70,7 @@ html[data-nq] body {
   .themebtn, .hl-pill, .logoutbtn { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; color:var(--n-text) !important; }
   /* شاشة الدخول */
   #loginWall { background:radial-gradient(900px 500px at 80% -10%, var(--n-pri-soft), transparent 60%), var(--n-bg) !important; }
-  .lw-box { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; border-radius:18px !important; box-shadow:var(--n-shadow-lg) !important; backdrop-filter:none !important; }
+  .lw-box { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; border-radius:var(--n-r) !important; box-shadow:var(--n-shadow-lg) !important; backdrop-filter:none !important; }
   ::-webkit-scrollbar-thumb { background:var(--n-line) !important; }
 }
 
@@ -95,3 +95,9 @@ html[data-nq] body #logTbl .acts { gap:3px; flex-wrap:nowrap; }
 html[data-nq] body #logTbl .a-btn { width:24px !important; height:24px !important; border-radius:8px !important; font-size:12px !important; }
 html[data-nq] body #logTbl .a-play { width:26px !important; height:26px !important; font-size:10px !important; }
 html[data-nq] body #logTbl .a-time { font-size:10px; }
+
+/* ===== الشكل 1: الكثافة المدمجة في اللوحة ===== */
+html[data-nq][data-density="compact"] body .wrap { padding:14px 18px 24px !important; }
+html[data-nq][data-density="compact"] body .kpi { padding:10px 12px !important; }
+html[data-nq][data-density="compact"] body .filters { padding:10px 12px !important; }
+html[data-nq][data-density="compact"] body .card { padding:10px 12px !important; }
