@@ -472,6 +472,11 @@ html[data-theme=light] .pw-form input{background:#fff}
 .org-foot{position:sticky;bottom:0;z-index:3;display:flex;gap:12px;align-items:center;padding:12px 0 16px;background:inherit;border-top:1px solid var(--border)}
 #orgModal .mbox{background:#0f182b}html[data-theme=light] #orgModal .mbox{background:#fff}
 #crmSales tr.crm-new td{background:rgba(25,230,193,.10)}
+#crmSales tr.susp td{background:rgba(245,158,11,.10)} #crmSales tr.susp .crm-e{text-decoration:line-through;opacity:.7}
+.susp-b{color:#b45309!important} #crmSales tr.susp .susp-b{color:#15803d!important}
+.susp-tag{display:inline-block;margin-top:3px;font-size:11px;color:#b45309;background:#fef3c7;border-radius:999px;padding:1px 8px}
+.susp-box{margin-top:10px;border:1px solid #f5d08a;background:#fffbeb;border-radius:12px;padding:10px 12px;font-size:13px}
+.susp-box .chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #f5d08a;border-radius:999px;padding:3px 4px 3px 10px;margin:4px 0 0 6px}
 .crm-tw{overflow-x:auto;margin:8px 0}.crm-tbl{width:100%;border-collapse:collapse}.crm-tbl th{font-size:12px;color:var(--grey);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--border)}.crm-tbl td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:middle}.crm-tbl .crm-e{width:80px;text-align:center}.crm-tbl .crm-line{width:130px;font-variant-numeric:tabular-nums}.crm-tbl .crm-u{width:130px}.crm-tbl .crm-p{width:170px}.crm-tbl select,.crm-tbl .crm-v{width:100%;min-width:170px}.crm-tbl .crm-n{font-size:11px;margin-top:3px}.crm-tbl .x{background:none;border:0;color:var(--red);cursor:pointer;font-size:16px}
 .crm-tbl input,.crm-tbl select{background:rgba(4,8,18,.5);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 9px;font:inherit;box-sizing:border-box}html[data-theme=light] .crm-tbl input,html[data-theme=light] .crm-tbl select{background:#fff}.crm-tbl select.auto{border-color:var(--green)}
 .crm-sales{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
@@ -856,6 +861,7 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
     <div class="muted" id="crmSrc" style="font-size:12px;margin-top:4px"></div>
     <div class="muted" style="font-size:12px;margin-top:2px">🔐 <b>كل موظف هنا مستخدم في النظام</b>: بيدخل <b>التطبيق</b> و<b>اللوحة</b> برقم تحويلته (أو اسم الدخول) وكلمة السر دي — وفي اللوحة بيشوف حاجته هو بس. سيب كلمة السر فاضية عشان تفضل زي ما هي.</div>
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="orgQ" type="search" placeholder="🔍 دوّر بأي حاجة: تحويلة، رقم خط، IMEI، IMSI، اسم، فريق، اسم دخول…" style="flex:1" oninput="orgFilter()"><span id="orgQn" class="muted" style="font-size:12px;white-space:nowrap"></span></div>
+    <div id="suspBox" class="susp-box" style="display:none"></div>
     <div class="crm-tw"><table class="crm-tbl">
       <thead><tr><th>التحويلة</th><th>رقم الخط</th><th>الموظف (من الـ CRM)</th><th>الفريق</th><th>اسم الدخول</th><th>كلمة السر</th><th></th></tr></thead>
       <tbody id="crmSales"></tbody></table></div>
@@ -2003,6 +2009,26 @@ async function openTeams(){ return openOrg('teams'); }
 /* ===== شاشة واحدة: الموظفين + الفرق + المديرين ===== */
 let ORG_LOADED=false;
 document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.modal').forEach(m=>document.body.appendChild(m)));
+/* ⏸ إيقاف تحويلة مؤقتًا: الموظف مشي/في إجازة — التطبيق واللوحة مايقبلوش دخولها، والسنترال مابيرنّش عليها (DND)،
+   وبتفضل في التقارير بعلامة «موقوفة». القايمة فوق الجدول عشان تدّيها لموظف جديد. */
+let SUSP={};
+async function suspLoad(){
+  try{const j=await (await fetch(API_BASE+'/reps/suspended',{cache:'no-store'})).json(); SUSP={}; (j.items||[]).forEach(x=>SUSP[x.ext]=x);}catch(e){SUSP={}}
+  document.querySelectorAll('#crmSales tr').forEach(tr=>{const e=tr.querySelector('.crm-e').value.trim(), x=SUSP[e], b=tr.querySelector('.susp-b');
+    tr.classList.toggle('susp',!!x); if(b){b.textContent=x?'▶️':'⏸'; b.title=x?'رجّع التحويلة تشتغل':'إيقاف مؤقت — الموظف مشي أو في إجازة';}
+    let t=tr.querySelector('.susp-tag'); if(x&&!t){t=document.createElement('div');t.className='susp-tag';tr.querySelector('td').appendChild(t);} if(t){if(x)t.textContent='⏸ موقوفة من '+(x.at||'').slice(0,10); else t.remove();}});
+  const L=Object.values(SUSP), box=$('suspBox'); if(!box)return;
+  box.style.display=L.length?'':'none';
+  box.innerHTML=L.length?`<b>⏸ التحويلات الموقوفة (${L.length})</b> <span class="muted">— جاهزة تدّيها لموظف جديد: دوس ▶️ وبعدين اختار اسمه في الجدول واحفظ</span><div>${L.map(x=>`<span class="chip"><b>${esc(x.ext)}</b> ${esc(x.name||'')} <span class="muted">من ${esc((x.at||'').slice(0,10))}</span><button class="btn o sm" style="padding:2px 8px" onclick="suspSet('${jsq(x.ext)}',false)">▶️ رجّعها</button></span>`).join('')}</div>`:'';
+}
+async function suspSet(ext,on){
+  if(on&&!confirm(`إيقاف التحويلة ${ext} مؤقتًا؟\n\n• التطبيق واللوحة مش هيقبلوا الدخول بيها (والموبايل القديم هيخرج لوحده)\n• المكالمات الواردة مش هترن عليها\n• تقاريرها القديمة هتفضل، واسمها هيظهر «موقوفة»\n\nتقدر ترجّعها في أي وقت.`))return;
+  try{const r=await fetch(API_BASE+'/reps/suspend',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ext,on})}); const j=await r.json().catch(()=>({})); if(!r.ok)throw new Error(j.detail||r.status);
+    $('orgMsg').innerHTML=on?`<span style="color:#b45309">⏸ التحويلة ${esc(ext)} اتوقفت</span>`:`<span style="color:var(--green)">▶️ التحويلة ${esc(ext)} رجعت تشتغل — اختار اسم الموظف الجديد واحفظ</span>`;
+    await suspLoad(); try{await loadConfig(); fillSelects(); loadedRange=''; refresh();}catch(e){}
+  }catch(e){alert('✖ '+e.message)}
+}
+function suspToggle(btn){const e=btn.closest('tr').querySelector('.crm-e').value.trim(); if(!e)return; suspSet(e,!SUSP[e]);}
 async function openOrg(sec){ if($("orgQ")){$("orgQ").value="";$("orgQn").textContent="";}
   let c;
   try{c=await (await fetch(API_BASE+'/crm/settings',{cache:'no-store'})).json();
@@ -2011,6 +2037,7 @@ async function openOrg(sec){ if($("orgQ")){$("orgQ").value="";$("orgQn").textCon
   CRM_EMP=null; CRM_REMOVED=new Set(); $('crmSales').innerHTML='';
   const ids=new Set([...REPS.map(r=>String(r.id)),...Object.keys(c.salesIds||{}),...TM.reps.map(r=>r.ext)]);
   [...ids].sort((x,y)=>(+x)-(+y)).forEach(e=>crmAddRow(e,(c.salesIds||{})[e]||''));
+  suspLoad();
   // قادة الفرق القدام → مشرفين (شاشة واحدة): نفس اليوزر والباسورد، والفرقة بتاعته متعلّمة
   TM.managers=TM.managers||[];
   TM.teams.forEach(t=>{const u=(t.leaderUser||'').trim(); if(!u)return; let m=TM.managers.find(x=>(x.user||'').toLowerCase()===u.toLowerCase());
@@ -2966,7 +2993,7 @@ function crmAddRow(ext,val,focusNew,sim){
     <td><select class="crm-t" onchange="orgTeamChanged(this)">${crmTeamOpts((TM.reps.find(r=>r.ext===String(ext))||{}).team||'')}</select></td>
     <td><input class="crm-u" dir="ltr" autocomplete="off" value="${esc((LOGINS[String(ext)]||{}).username||'')}" placeholder="مثلًا hadeer"></td>
     <td><input class="crm-p" dir="ltr" type="password" autocomplete="new-password" placeholder="${(LOGINS[String(ext)]||{}).hasPassword?'متسجّلة ✓ (اكتب لتغييرها)':'6 حروف على الأقل'}"></td>
-    <td><button class="x" title="امسح التحويلة دي" onclick="crmDelRow(this)">✕</button></td>`;
+    <td style="white-space:nowrap"><button class="x susp-b" title="إيقاف مؤقت — الموظف مشي أو في إجازة" onclick="suspToggle(this)">⏸</button><button class="x" title="امسح التحويلة دي" onclick="crmDelRow(this)">✕</button></td>`;
   {const r=REPS.find(r=>String(r.id)===String(ext))||{}; crmSetSim(tr,r.imei||'',r.imsi||'');}
   const ei=tr.querySelector('.crm-e'); ei.oninput=()=>{ei.value=ei.value.replace(/\D/g,'').slice(0,6); tr.querySelector('.crm-n').innerHTML=crmRepName(ei.value)?'عندنا دلوقتي: '+esc(crmRepName(ei.value)):''};
   $('crmSales').appendChild(tr);

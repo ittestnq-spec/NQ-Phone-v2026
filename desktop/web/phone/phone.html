@@ -4581,6 +4581,25 @@ const NQFirst = {
   },
   skip() { store.set("nq_first_skip", true); show("scrDial"); toast("تقدر تدخل بحسابك بعدين من «المزيد ← الإعدادات»"); }
 };
+/* ⏸ التحويلة اتوقفت من المدير: السيرفر بيرد 403 «موقوفة» → نخرج من الحساب ونقفل الاتصال بالسنترال */
+(function () {
+  const _f = window.fetch; let done = false;
+  window.fetch = async function (u, o) {
+    const r = await _f.apply(this, arguments);
+    try {
+      if (!done && r.status === 403 && String(u || "").indexOf(CONFIG.api) === 0) {
+        const j = await r.clone().json().catch(() => ({}));
+        if (/موقوفة/.test(j.detail || "")) {
+          done = true;
+          try { NQPhone.logout(); } catch (e) {}
+          try { store.del("nq_first_skip"); NQFirst.open(); $("loginErr").textContent = "⏸ " + j.detail; } catch (e) {}
+          setTimeout(() => { done = false; }, 30000);
+        }
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
 /* ---------- start ---------- */
 buildPad($("keypad"), dialKey);
 buildPad($("callPad"), d => NQPhone.dtmf(d));
