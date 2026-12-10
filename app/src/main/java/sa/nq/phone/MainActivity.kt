@@ -24,6 +24,11 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private var pendingSimNumber: String? = null
+    // اتصال جاي من تطبيق تاني (tel: / nqphone://call?number= / extra "number")
+    private var pageReady = false
+    private var pendingDial: String? = null
+    private var lastDial = ""
+    private var lastDialAt = 0L
 
     private fun ringName(): String {
         val cur = getSharedPreferences("nq_ring", 0).getString("uri", null) ?: return "نغمة الموبايل الافتراضية"
@@ -103,6 +108,11 @@ class MainActivity : Activity() {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }.setNegativeButton("إلغاء", null).show()
             simStatusToJs()
+            return
+        }
+        if (requestCode == 13) {   // المايك لمكالمة جاية من تطبيق تاني
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) flushDial()
+            else { pendingDial = null; micSettingsHint() }
             return
         }
         if (requestCode == 6) {
@@ -264,6 +274,14 @@ class MainActivity : Activity() {
         // الصفحة مفتوح جواها جسر "Android" (اتصال من الشريحة، حفظ ملفات، بيانات الدخول) — فمايتفتحش جوه
         // التطبيق غير صفحة التليفون نفسها. أي لينك تاني يتفتح بره في المتصفح/التطبيق المناسب (لو نوعه آمن)
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (url?.startsWith("file:///android_asset/phone.html") == true) {
+                    pageReady = true
+                    // الصفحة لسه بتجهّز نفسها (الدخول والسنترال) — نسيبها لحظة وبعدين نديها الرقم
+                    web.postDelayed({ flushDial() }, 400)
+                }
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
                 val u = request.url
                 if (u.scheme == "file" && (u.path ?: "").startsWith("/android_asset/")) return false
@@ -297,11 +315,62 @@ class MainActivity : Activity() {
         PhoneService.send(this, PhoneService.ACTION_START)
         KeepAlive.maybeShow(this)   // شاومي وغيره: Autostart + بدون قيود بطارية
         handleAction(intent)
+        // فتح من «الأخيرة» بعد ما النظام قفل التطبيق: نفس الـ Intent القديم بيرجع — مانتصلش تاني
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleDial(intent)
+        consumeDial()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleAction(intent)
+        handleDial(intent)
+        setIntent(intent); consumeDial()
+    }
+
+    /** الرقم من الـ Intent: tel:… أو nqphone://call?number=… أو extra "number" — بعد التنضيف، أو null */
+    private fun dialNumber(i: Intent?): String? {
+        if (i == null) return null
+        val d = i.data
+        val raw = when {
+            d?.scheme.equals("tel", true) -> d?.schemeSpecificPart
+            d?.scheme.equals("nqphone", true) && d?.host.equals("call", true) -> d?.getQueryParameter("number")
+            else -> null
+        } ?: i.getStringExtra("number") ?: return null
+        var n = raw.trim().replace(Regex("[\\s\\-().\u00A0]"), "")
+        // أرقام عربي/فارسي → إنجليزي
+        n = n.map { c -> when (c) { in '\u0660'..'\u0669' -> '0' + (c - '\u0660'); in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0'); else -> c } }.joinToString("")
+        if (!Regex("^\\+?\\d{3,15}$").matches(n)) return null   // فاضي أو فيه حروف: نتجاهله
+        return n
+    }
+
+    private fun handleDial(i: Intent?) {
+        val n = dialNumber(i) ?: return
+        val now = System.currentTimeMillis()
+        if (n == lastDial && now - lastDialAt < 2000) return   // نفس الرقم اتبعت تاني بسرعة
+        lastDial = n; lastDialAt = now
+        pendingDial = n
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 13); return   // المكالمة محتاجة المايك — نتصل بعد الموافقة
+        }
+        flushDial()
+    }
+
+    private fun flushDial() {
+        val n = pendingDial ?: return
+        if (!pageReady) return   // أول ما الصفحة تخلص تحميل بتنادي flushDial تاني
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        pendingDial = null
+        web.evaluateJavascript("window.NQExtDial && NQExtDial(" + org.json.JSONObject.quote(n) + ")", null)
+    }
+
+    /** نستهلك الـ Intent بعد القراءة: لف الشاشة أو الرجوع للتطبيق مايعيدش الاتصال */
+    private fun consumeDial() {
+        val i = intent ?: return
+        if (i.data != null || i.hasExtra("number")) {
+            i.data = null
+            i.removeExtra("number")
+            i.action = Intent.ACTION_MAIN
+        }
     }
 
     private fun handleAction(i: Intent?) {

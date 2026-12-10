@@ -2530,7 +2530,7 @@ const NQPhone = {
       connection_recovery_min_interval: 2, connection_recovery_max_interval: 30
     });
     this.ua = ua;
-    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; if (IS_DESK) NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} });
+    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; if (IS_DESK) NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} try { NQExt.onReady(); } catch (e) {} });
     ua.on("unregistered", () => { if (ua === this.ua) { ua._nqReg = 0; NQDiag.add("unreg"); this._reg(false); } });
     ua.on("connected", () => { if (ua !== this.ua) return; if (ua._nqDown) { NQDiag.add("ws_up", "", { down: Date.now() - ua._nqDown }); ua._nqDown = 0; } });
     ua.on("registrationFailed", e => { if (ua !== this.ua) return;
@@ -4564,6 +4564,43 @@ window.onScanSent = raw => {
 setInterval(() => { if (document.visibilityState === "visible") NQFiles.refresh(); }, 60000);
 setTimeout(() => NQFiles.refresh(true), 3000);
 
+/* ---------- اتصال جاي من تطبيق تاني (زيارات المناديب): Android بينادي NQExtDial(رقم) ----------
+   جاهز → نتصل على طول. السنترال لسه بيتصل → الرقم يظهر ونتصل أول ما يتسجّل. مفيش دخول → شاشة الدخول وبعدها نتصل. */
+const NQExt = {
+  pend: "", t0: 0, last: { n: "", t: 0 },
+  clean(raw) {
+    let n = String(raw || "").trim().replace(/[\s\-().\u00a0]/g, "")
+      .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, d => String(d.charCodeAt(0) - 0x6f0));
+    if (!/^\+?\d{3,15}$/.test(n)) return "";
+    if (n.startsWith("+966")) n = "0" + n.slice(4);
+    else if (n.startsWith("00966")) n = "0" + n.slice(5);
+    else if (/^9665\d{8}$/.test(n)) n = "0" + n.slice(3);
+    else if (/^5\d{8}$/.test(n)) n = "0" + n;
+    return n;
+  },
+  ready() { return !!(NQPhone.simOnly || (NQPhone.ua && NQPhone.ua.isRegistered())); },
+  dial(raw) {
+    const n = this.clean(raw); if (!n) return;
+    const now = Date.now(); if (this.last.n === n && now - this.last.t < 2000) return;
+    this.last = { n, t: now };
+    if (NQPhone.session) { toast("في مكالمة شغّالة — الرقم " + n + " جاهز بعدها"); this.pend = n; this.t0 = now; return; }
+    show("scrDial"); $("dialNum").textContent = n; $("dialErr").textContent = ""; window._pickedName = "";
+    if (this.ready()) { NQPhone.call(n); return; }
+    this.pend = n; this.t0 = now;
+    const s = store.get("nq_login", null);
+    if (!(s && s.ext && s.password)) { NQFirst.open(); $("loginErr").textContent = "ادخل بحسابك وهنتصل بـ " + n + " على طول"; }
+    else $("dialErr").textContent = "⏳ بيتصل بالسنترال… هنتصل بـ " + n + " أول ما يجهز";
+  },
+  // بعد ما السنترال يتسجّل (أو الدخول يخلص لموظف الشريحة)
+  onReady() {
+    if (!this.pend || NQPhone.session) return;
+    const n = this.pend; this.pend = "";
+    if (Date.now() - this.t0 > 120000) return;   // اتأخر أكتر من دقيقتين: مانتصلش لوحدنا
+    show("scrDial"); $("dialNum").textContent = n; $("dialErr").textContent = "";
+    setTimeout(() => { if (!NQPhone.session) NQPhone.call(n); }, 400);
+  }
+};
+window.NQExtDial = n => NQExt.dial(n);
 /* ---------- أول مرة: شاشة الدخول (اليوزر والباسورد) لو الموظف لسه ماسجّلش ----------
    بتظهر بس لو مفيش حساب متسجّل وهو ماختارش «كمّل من غير حساب». الخروج من الإعدادات مابيرجّعهاش. */
 const NQFirst = {
@@ -4576,7 +4613,7 @@ const NQFirst = {
     try { await NQAuth.signIn(u, p); } catch (x) {}
     b.disabled = false;
     const s = store.get("nq_login", null);
-    if (s && s.ext && s.password) { $("loginP").value = ""; e.textContent = ""; show("scrDial"); toast("✔ أهلاً بيك — دخلت بحسابك"); }
+    if (s && s.ext && s.password) { $("loginP").value = ""; e.textContent = ""; show("scrDial"); toast("✔ أهلاً بيك — دخلت بحسابك"); if (NQPhone.simOnly) NQExt.onReady(); else if (NQExt.pend) $("dialNum").textContent = NQExt.pend; }
     else e.textContent = ($("err").textContent || "فشل الدخول").replace(/^جاري الدخول…$/, "فشل الدخول");
   },
   skip() { store.set("nq_first_skip", true); show("scrDial"); toast("تقدر تدخل بحسابك بعدين من «المزيد ← الإعدادات»"); }
