@@ -162,3 +162,16 @@ body[data-density="compact"] .item{height:38px}
 body[data-density="compact"] .sec{padding:8px 10px 3px}
 body[data-density="compact"] #nav{padding:2px 10px 8px}
 body[data-density="compact"] .conn{padding:7px 10px}
+
+/* ===== إصلاح 2.6.2: القايمة الجانبية مايتقصّش آخرها في الشباك القصير =====
+   السبب: #nav كانت flex:1 بس من غير min-height:0، والـ flex item افتراضياً
+   min-height:auto فماكانتش بتتقلص تحت حجم محتواها — فالأيقونات الأخيرة
+   كانت بتتزق تحت خط الشباك والـ footer بيختفي. بـ min-height:0 القايمة
+   بتسكرول جوه نفسها والـ footer بيفضل ثابت وظاهر. */
+#nav{flex:1 1 auto;min-height:0}
+.brand,.foot{flex-shrink:0}
+@media (max-height:700px){
+  body.mini .item{height:36px}
+  body.mini .sec{padding:8px 0 3px}
+  .foot{padding:8px 10px}
+}

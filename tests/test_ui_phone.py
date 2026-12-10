@@ -75,6 +75,22 @@ tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
 need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
 _all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
 need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
-need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.1"') == 1, "النسخة لازم تبقى 2.6.1")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.2"') == 1, "النسخة لازم تبقى 2.6.2")
+# ===== إصلاح 2.6.2: شاشة المكالمة تكمّل جوه الشباك (ديسكتوب بس) =====
+# زرار الإنهاء sticky في آخر الشاشة، والشريط العائم أنحف واللوحات تحته،
+# ولوحة العميل بتتقلص، والقايمة الجانبية بتسكرول جوه نفسها.
+need(all(x in pd for x in ["#scrCall", "position:sticky", "bottom:10px", "#nqCallBar", "top:6px", "min-height:0", "2.6.2"]), "إصلاح شاشة المكالمة 2.6.2 ناقص من phone-desktop.css")
+shc = (R / "desktop/shell/shell.css").read_text(encoding="utf-8")
+need("#nav{flex:1 1 auto;min-height:0}" in shc, "إصلاح القايمة الجانبية 2.6.2 ناقص من shell.css")
+# ===== إصلاح 2.6.2 (تابع — سكرين شوت بزوم 110%): الشريط سطر واحد، توزيع متوازن، لوحة تحليل واضحة =====
+# الشريط: nowrap صريح + عرض 700px يكفي محتواه المقاس فعلياً (≈601px) + الاسم بس بيتقلص
+need(all(x in pd for x in ["#nqCallBar", "flex-wrap:nowrap", "min(700px", "text-overflow:ellipsis"]), "الشريط لازم سطر واحد بعرض يكفي محتواه (700px) والاسم يختصر بنقط")
+need("#nqCallBar .nq-btns" in pd and "#nqCallBar .nq-state" in pd and pd.count("flex-shrink:0") >= 3, "أزرار الشريط والحالة لازم flex-shrink:0 عشان ما تتقطعش")
+# التوزيع: space-evenly آمن في الشبابيك الطويلة، والـ spacer بيتعطّل فيها
+need("safe space-evenly" in pd and "min-height:640px" in pd, "التوزيع المتوازن (safe space-evenly) ناقص من phone-desktop.css")
+# لوحة التحليل: بطاقة فاتحة بنص غامق (مش نص أبيض على شفاف)، وماتتقلصش، ولوحة العميل بتسكرول
+need(all(x in pd for x in ["#nqCallAnalysis { background:var(--n-surface)", "color:var(--n-text)", "#scrCall #callSide { overflow-y:auto"]), "لوحة التحليل لازم بطاقة فاتحة بنص غامق ولوحة العميل تسكرول جواها")
+# الشريط في التركيز: الاسم والأيقونة وزرار القائمة مخفيين عشان يدخل في 420px
+need('body.nq-focus #nqCallBar .nq-who' in pd and 'data-k="side"' in pd, "تضييق الشريط في وضع التركيز ناقص")
 for b in bad: print("✖", b)
 print("ui:", "OK" if not bad else f"{len(bad)} مشكلة"); sys.exit(1 if bad else 0)
