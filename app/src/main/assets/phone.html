@@ -4723,8 +4723,8 @@ window.NQDiag = NQDiag; try { NQDiag.init(); } catch (e) {}
     var cs=getComputedStyle(inp); w.style.margin=cs.margin; inp.style.margin='0'; inp.style.width='100%'; inp.style.boxSizing='border-box';
     if(cs.flexGrow&&cs.flexGrow!=='0'){w.style.flex=cs.flex;w.style.minWidth='0';}
     var b=document.createElement('button'); b.type='button'; b.tabIndex=-1; b.textContent='👁'; b.title='إظهار كلمة السر'; b.setAttribute('aria-label','إظهار كلمة السر');
-    b.style.cssText='position:absolute;top:50%;transform:translateY(-50%);left:6px;border:0;background:transparent;cursor:pointer;font-size:16px;line-height:1;padding:6px;opacity:.55;color:inherit';
-    inp.style.paddingLeft='36px';
+    b.style.cssText='position:absolute;top:50%;transform:translateY(-50%);right:8px;left:auto;border:0;background:transparent;cursor:pointer;font-size:16px;line-height:1;padding:6px;opacity:.55;color:inherit;z-index:1';
+    inp.style.setProperty('padding-right','40px','important');   // العدسة على اليمين بعيد عن الكلام (الباسورد بيتكتب من الشمال)
     b.onmousedown=function(e){e.preventDefault()};
     b.onclick=function(){var s=inp.type==='password';inp.type=s?'text':'password';b.textContent=s?'🙈':'👁';b.style.opacity=s?'.9':'.55';b.title=s?'إخفاء كلمة السر':'إظهار كلمة السر';inp.focus();};
     w.appendChild(b);
