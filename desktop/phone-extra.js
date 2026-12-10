@@ -219,6 +219,20 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
     const origShow = show;
     window.show = function (id) {
       try { if (id !== "scrChat" && id !== "scrChats") document.body.classList.remove("nq-wa3"); } catch (e) {}
+      /* إصلاح 2.6.2 (شاشة معلقة): show() الأصلية بترجّع أي محاولة للوحة لشاشة
+         المكالمة طول ما فيه session مش منتهية — فلو الجلسة يتيمة (اتقطعت من
+         غير إشعار انتهاء) زرار الرجوع وتبويب «اتصال» بيفضلوا محبوسين في
+         scrCall. بنمسح اليتيمة الأول: لو المستخدم ضغط إنهاء من أكتر من 10
+         ثواني ولسه عالقة، أو _clearStale شافها قديمة — فبترجع اللوحة بنفسها. */
+      if (id === "scrDial") {
+        try {
+          const P = (typeof NQPhone !== "undefined") ? NQPhone : null;
+          if (P && P.session && !P.session.isEnded()) {
+            if (window.__nqHangAt && Date.now() - window.__nqHangAt > 10000 && !P.held) { try { P._forceReset(); } catch (e) {} return; }
+            if (P._clearStale && P._clearStale()) return;
+          }
+        } catch (e) {}
+      }
       return origShow(id);
     };
   }
@@ -231,6 +245,97 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
     } catch (e) {}
     if (document.body.classList.contains("nq-wa3")) paint();
   }, 4000);
+})();
+
+/* ---- إصلاح 2.6.2 (تابع — شاشة مكالمة معلقة عند الإطلاق + إنهاء مابيخرجش) ----
+   السبب الجذري (بالقراءة، phone.html): زرار الإنهاء الأحمر بيستدعي
+   NQPhone.hangup() اللي مابينقّلش للوحة أبداً — هي بس بتبعّت terminate()
+   وبتستنى حدث ended/failed من الجلسة عشان end() يفتح scrDial. ولو مفيش
+   session أصلاً (session = null) فالضغطة no-op كاملة. ولو الجلسة يتيمة
+   (موجودة ومش منتهية رسمياً لكنها ميتة في طبقة SIP ومجالهاش إشعار) فالحدث
+   مابيجيش أبداً والشاشة بتفضل على «جاري الاتصال…» مهما ضغطت. والأسوأ:
+   show("scrDial") نفسها بترجّع أي محاولة للوحة لشاشة المكالمة طول ما
+   فيه session مش منتهية — فزرار الرجوع وتبويب «اتصال» واختصار Ctrl+1
+   كلهم محبوسين ورا نفس الشاشة. والخلاص الوحيد الموجود (_forceReset /
+   _clearStale) كان بيتنده بس من call() أو _onSession — لا من hangup
+   ولا من الإطلاق ولا دورياً.
+   والصفحة نفسها عند تحميل جديد بتبدأ على scrDial (boot بيعمل
+   show("scrDial") وsession بيبقى null) — فالسكرين شوت «أول ما فتح»
+   معناه إن الشباك ما اتحمّلش جديد: البرنامج كان لسه شغال مخفي في الـ tray
+   (main.js: win.on("close") بيخفي بدل ما يقفل) والتشغيل بس أظهر الشباك
+   اللي كان معلّق من قبل كده، أو إن نسخة تانية اتمنعت بـ single-instance
+   واتعرض شباك النسخة القديمة. الإصلاح هنا + ضمان احتياطي في main.js:
+   (أ) hangup بقت بتخرج من الشاشة حتى لو مفيش مكالمة فعلية؛ (ب) حارس دوري
+   بيمسح أي شاشة مكالمة من غير جلسة حية ويرجع اللوحة؛ (ج) علامة
+   data-nq-live-call على body بتقول للـ preload إن فيه مكالمة حية فعلاً
+   (مش مجرد شاشة ظاهرة) — فالتنقل لـ scrDial مايرجّعش لشاشة المكالمة
+   من غير سبب، وحماية الـ reload/التحديث أثناء المكالمة بتفضل شغالة.
+   مفيش أي تغيير في منطق المكالمات نفسه: مكالمة حية (جلسة مش منتهية
+   وأقل من 75 ثانية من غير رد، أو متجاوبة) مابتتلمسش أبداً. */
+(function () {
+  if (window.__nqHangFix || !window.NQDesk) return; window.__nqHangFix = 1;
+  function liveSession() {
+    try {
+      const P = (typeof NQPhone !== "undefined") ? NQPhone : null;
+      return (P && P.session && !P.session.isEnded()) ? P.session : null;
+    } catch (e) { return null; }
+  }
+  function callScreenOn() {
+    const c = document.getElementById("scrCall"), i = document.getElementById("scrIncoming");
+    return !!( (c && c.classList.contains("on")) || (i && i.classList.contains("on")) );
+  }
+  /* بيرجّع اللوحة من شاشة مكالمة معلقة؛ بيرجّع true لو اتصرف، false لو مفيش حاجة عالقة. */
+  function escapeStuck() {
+    try {
+      if (!callScreenOn()) { window.__nqHangAt = 0; return false; }
+      const P = (typeof NQPhone !== "undefined") ? NQPhone : null;
+      if (!P) return false;
+      const live = liveSession();
+      const held = P.held;
+      if (!live) {
+        /* مكالمة معلّقة لسه حية (session اتنقلت لـ held) بترجع من زرارها، مش بتتمسح */
+        if (held && !held.isEnded()) { try { P.backToHeld(); } catch (e) {} return true; }
+        try { P._forceReset(); } catch (e) { try { show("scrDial"); } catch (_) {} }
+        return true;
+      }
+      /* جلسة حية: امسحها بس لو _clearStale شافها قديمة/ميتة (75 ثانية من غير
+         رد، أو متجاوبة وstatus ‏0). مكالمة شغالة فعلاً مابتتلمسش. */
+      try { if (P._clearStale && P._clearStale()) return true; } catch (e) {}
+      /* المستخدم ضغط إنهاء من أكتر من 10 ثواني والشاشة لسه عالقة: الـ CANCEL/BYE
+         اتبعت أصلاً، فالخروج هنا آمن — الجلسة ماتت من غير إشعار. */
+      if (window.__nqHangAt && Date.now() - window.__nqHangAt > 10000 && !held) {
+        try { P._forceReset(); } catch (e) {}
+        return true;
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+  /* (أ) غلّف hangup: الأصلية مابتنقّلش أبداً. بعدها بشوية، لو الشاشة لسه
+     ظاهرة ومفيش جلسة حية، بنخرج للوحة بنفسنا. */
+  try {
+    if (typeof NQPhone !== "undefined" && NQPhone.hangup && !NQPhone.__nqHangWrapped) {
+      NQPhone.__nqHangWrapped = true;
+      const origHang = NQPhone.hangup.bind(NQPhone);
+      NQPhone.hangup = function () {
+        let r; try { r = origHang(); } catch (e) {}
+        window.__nqHangAt = Date.now();
+        setTimeout(() => { try { escapeStuck(); } catch (e) {} }, 1500);
+        return r;
+      };
+    }
+  } catch (e) {}
+  /* (ب) حارس دوري + فحص عند الإطلاق: أي شاشة مكالمة من غير جلسة حية
+     بترجع اللوحة خلال ثانيتين كحد أقصى — سواء كانت من جلسة يتيمة قديمة
+     أو من تشغيل أظهر شباك مخفي معلّق. */
+  function stuckCheck() {
+    try { escapeStuck(); } catch (e) {}
+    /* العلامة بعد الخروج مش قبله: لو الحارس مسح شاشة معلقة، العلامة لازم
+       تبقى "0" فوراً مش بعد دورتين — وإلا التنقل لـ scrDial كان هيرجّع
+       لشاشة المكالمة تاني من غير جلسة. */
+    try { document.body.dataset.nqLiveCall = liveSession() ? "1" : "0"; } catch (e) {}
+  }
+  setTimeout(stuckCheck, 800);
+  setInterval(stuckCheck, 2000);
 })();
 
 /* ---- عنصر 4: شريط مكالمة عائم + ملخص/تحليل بجانب المكالمة ----

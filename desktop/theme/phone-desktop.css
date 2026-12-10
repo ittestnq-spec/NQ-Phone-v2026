@@ -248,8 +248,17 @@ html[data-nq][data-nq] body #scrCall .cnote textarea { min-height:64px !importan
   html[data-nq][data-nq] body #scrCall > .spacer { flex:0 0 0 !important; min-height:0 !important; }
 }
 /* لوحة التحليل: بطاقة فاتحة واضحة (بدل نص أبيض على شفاف)، وماتتقلصش، ولوحة العميل
-   بتسكرول جواها — فاللوحة ظاهرة كاملة ونصها واضح في أي زوم. */
-html[data-nq][data-nq] body #scrCall #callSide { overflow-y:auto !important; overflow-x:hidden !important; min-height:0 !important; z-index:1 !important; }
+   بتسكرول جواها — فاللوحة ظاهرة كاملة ونصها واضح في أي زوم.
+   إصلاح 2.6.2 (تابع): السكرول الداخلي للوحة العميل للعمودين بس (عرض CSS ‏≥900px
+   — اللوحة هناك absolute وطولها مقيّد). في العمود الواحد (شباك ضيق / زوم 110%)
+   اللوحة جوه تدفق شاشة المكالمة نفسها والشاشة هي اللي بتسكرول؛ سكرول داخلي
+   هنا كان بيطلع شريط سكرول على الشمال (RTL) جنب صندوق الملاحظة. */
+@media (min-width:900px) {
+  html[data-nq][data-nq] body #scrCall #callSide { overflow-y:auto !important; overflow-x:hidden !important; min-height:0 !important; z-index:1 !important; }
+}
+@media (max-width:899px) {
+  html[data-nq][data-nq] body #scrCall #callSide { overflow:visible !important; max-height:none !important; }
+}
 html[data-nq][data-nq] body #scrCall #callSide > * { flex-shrink:0 !important; }
 #nqCallAnalysis { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; color:var(--n-text) !important; box-shadow:var(--n-shadow) !important; flex-shrink:0 !important; }
 #nqCallAnalysis h3 { color:var(--n-text) !important; }

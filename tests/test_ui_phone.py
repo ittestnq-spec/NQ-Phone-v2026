@@ -75,7 +75,7 @@ tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
 need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
 _all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
 need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
-need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.2"') == 1, "النسخة لازم تبقى 2.6.2")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.3"') == 1, "النسخة لازم تبقى 2.6.3")
 # ===== إصلاح 2.6.2: شاشة المكالمة تكمّل جوه الشباك (ديسكتوب بس) =====
 # زرار الإنهاء sticky في آخر الشاشة، والشريط العائم أنحف واللوحات تحته،
 # ولوحة العميل بتتقلص، والقايمة الجانبية بتسكرول جوه نفسها.
@@ -92,5 +92,17 @@ need("safe space-evenly" in pd and "min-height:640px" in pd, "التوزيع ا�
 need(all(x in pd for x in ["#nqCallAnalysis { background:var(--n-surface)", "color:var(--n-text)", "#scrCall #callSide { overflow-y:auto"]), "لوحة التحليل لازم بطاقة فاتحة بنص غامق ولوحة العميل تسكرول جواها")
 # الشريط في التركيز: الاسم والأيقونة وزرار القائمة مخفيين عشان يدخل في 420px
 need('body.nq-focus #nqCallBar .nq-who' in pd and 'data-k="side"' in pd, "تضييق الشريط في وضع التركيز ناقص")
+# ===== إصلاح 2.6.2 (تابع — شاشة مكالمة معلقة عند الإطلاق + إنهاء مابيخرجش) =====
+# الإطلاق بيفتح اللوحة: حارس في phone-extra.js بيمسح الجلسة اليتيمة (لا جلسة
+# حية) وبيرجع scrDial خلال ثانيتين، وhangup بقت بتخرج من الشاشة حتى لو
+# مفيش مكالمة فعلية (الأصلية كانت no-op من غير session وبتستنى حدث ended
+# ممكن مايجيش)، وshow("scrDial") بقت بتفك الحبسة بدل ما ترجع لشاشة المكالمة.
+need(all(x in px for x in ["__nqHangFix", "_forceReset", "__nqHangAt", "__nqHangWrapped", "nqLiveCall"]), "حارس الشاشة المعلقة (hangup + watchdog + علامة المكالمة الحية) ناقص من phone-extra.js")
+need("stuckCallCheck" in mj and "setInterval(stuckCallCheck" in mj and "setTimeout(stuckCallCheck" in mj, "الفحص الاحتياطي للشاشة المعلقة ناقص من main.js")
+pv = (R / "desktop/preload-view.js").read_text(encoding="utf-8")
+need("nqLiveCall" in pv and "liveFlag" in pv, "phoneState لازم تعتمد على جلسة حية (nqLiveCall) مش على الشاشة الظاهرة")
+# سكرول لوحة العميل في العمودين بس — في العمود الواحد الشاشة هي اللي بتسكرول
+# (السكرول الداخلي كان بيطلع شريط على الشمال جنب صندوق الملاحظة عند 110%)
+need("@media (min-width:900px)" in pd and "@media (max-width:899px)" in pd and "overflow:visible" in pd, "سكرول لوحة العميل لازم يتقيد بالعمودين بس")
 for b in bad: print("✖", b)
 print("ui:", "OK" if not bad else f"{len(bad)} مشكلة"); sys.exit(1 if bad else 0)

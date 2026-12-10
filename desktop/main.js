@@ -58,7 +58,30 @@ if (NO_GPU) app.disableHardwareAcceleration();
 
 protocol.registerSchemesAsPrivileged([]);
 
-function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); stuckCallCheck(); }
+
+/* فحص احتياطي (2.6.2 — شاشة معلقة): لو شاشة المكالمة ظاهرة من غير جلسة
+   حية (جلسة يتيمة علّقت من غير إشعار انتهاء)، بنرجّع اللوحة. ده ضمان
+   تاني فوق حارس phone-extra.js — بيشتغل حتى لو phone-extra.js ما
+   اتنفذش في الفيو لأي سبب. مكالمة حية فعلاً (جلسة مش منتهية وأقل من
+   75 ثانية من غير رد، أو متجاوبة) مابتتلمسش أبداً. */
+function stuckCallCheck() {
+  const wc = phoneV && phoneV.webContents;
+  if (!wc || wc.isDestroyed() || wc.isLoading()) return;
+  wc.executeJavaScript(`(function(){try{
+    var c=document.getElementById('scrCall'),i=document.getElementById('scrIncoming');
+    var on=(c&&c.classList.contains('on'))||(i&&i.classList.contains('on'));
+    if(!on) return 'ok';
+    var P=window.NQPhone; if(!P) return 'nophone';
+    var s=P.session,held=P.held;
+    if(!s||(s.isEnded&&s.isEnded())){
+      if(held&&!(held.isEnded&&held.isEnded())){try{P.backToHeld();}catch(e){} return 'held';}
+      try{P._forceReset();}catch(e){try{show('scrDial');}catch(_){}} return 'reset';
+    }
+    try{if(P._clearStale&&P._clearStale()) return 'stale';}catch(e){}
+    return 'live';
+  }catch(e){return 'err';}})()`).then(r => { if (r === 'reset' || r === 'stale' || r === 'held') diag('call_stuck', 'stuck call screen cleared: ' + r); }).catch(() => {});
+}
 
 // ---------- نسخة التليفون المدمجة (فيها تحسينات الصوت وانتظار المكالمات) بتتخدم على نفس عنوان السيرفر ----------
 const WEB = path.join(__dirname, "web", "phone");
@@ -130,6 +153,7 @@ app.whenReady().then(() => {
     powerMonitor.on("unlock-screen", () => { writeLog({ t: new Date().toISOString(), k: "unlock" }); setTimeout(kick, 1500); });
   } catch (e) {}
   setInterval(kick, 60000);
+  setInterval(stuckCallCheck, 10000);
   // كارت الشاشة / خدمة الصوت وقعت
   let gpuFalls = 0;
   app.on("child-process-gone", (e, d) => { if (!d || d.reason === "clean-exit") return;
@@ -193,7 +217,7 @@ function mkView(url, kind) {
     wc._nqHangT = setTimeout(check, 20000);
   });
   wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
-  if (kind === "phone") wc.on("did-finish-load", () => { phoneLoadedAt = Date.now(); setTimeout(diagToPage, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
+  if (kind === "phone") wc.on("did-finish-load", () => { phoneLoadedAt = Date.now(); setTimeout(diagToPage, 3000); setTimeout(stuckCallCheck, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
   hotkeys(wc);
   wc.on("dom-ready", () => { applyThemeTo(v); applyDensityTo(v); applyZoom(); layout(); });
   wc.loadURL(url);

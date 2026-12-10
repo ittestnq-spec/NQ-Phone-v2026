@@ -47,7 +47,13 @@ function phoneState() {
   const on = $(".screen.on"), scr = on ? on.id : "";
   const badges = {}; [["scrLog", "#logBadge"], ["scrStats", "#sBadge"], ["scrPerf", "#pBadge"], ["scrChats", "#waBadge"], ["scrFiles", "#tBadge"], ["scrDial", "#todoBadge"]].forEach(([k, s]) => { const t = txt(s); if (t) badges[k] = t; });
   const wa = $("#waTab"), cw = $("#cwBar");
-  const inCall = scr === "scrCall" || scr === "scrIncoming" || !!(window.__nqInCall);
+  /* إصلاح 2.6.2 (شاشة معلقة): «في مكالمة» لازم تعني جلسة SIP حية فعلاً،
+     مش مجرد إن شاشة المكالمة ظاهرة — الشاشة ممكن تفضل ظاهرة من جلسة
+     يتيمة ماتت من غير إشعار. العلامة data-nq-live-call بيحطها حارس
+     phone-extra.js من الجلسة نفسها (NQPhone.session مش منتهية)؛ وقبل
+     ما الحارس يشتغل (أول ثانيتين) الشاشة وحدها كافية. */
+  const liveFlag = document.body.dataset.nqLiveCall;
+  const inCall = liveFlag === "1" || (liveFlag !== "0" && (scr === "scrCall" || scr === "scrIncoming"));
   return { kind: "phone", screen: scr, reg: !!$("#regDot") && !$("#regDot").classList.contains("off"), ext: txt("#whoExt"), st: txt("#whoSt"), badges,
     waHidden: wa ? wa.hidden : true, inCall, ringing: scr === "scrIncoming", callNum: scr === "scrIncoming" ? txt("#inNum") : txt("#cNum"), callState: txt("#cState"),
     waiting: !!(cw && cw.classList.contains("on")), waitNum: txt("#cwNum"), held: !!$("#heldChip.on") };
