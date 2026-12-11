@@ -20,9 +20,11 @@ android {
     signingConfigs {
         if (ks != null) create("nq") {
             storeFile = ks
-            storePassword = System.getenv("NQ_KEYSTORE_PASS")
-            keyAlias = System.getenv("NQ_KEY_ALIAS") ?: "nq"
-            keyPassword = System.getenv("NQ_KEY_PASS") ?: System.getenv("NQ_KEYSTORE_PASS")
+            // الـ Secret اللي مش متحط بيوصل فاضي (مش null) — فنعتبر الفاضي مش موجود، ونشيل أي سطر جديد في الآخر
+            fun env(n: String) = System.getenv(n)?.trim()?.takeIf { it.isNotEmpty() }
+            storePassword = env("NQ_KEYSTORE_PASS")
+            keyAlias = env("NQ_KEY_ALIAS") ?: "nq"
+            keyPassword = env("NQ_KEY_PASS") ?: env("NQ_KEYSTORE_PASS")
         }
     }
     buildTypes {
