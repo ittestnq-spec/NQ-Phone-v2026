@@ -1116,7 +1116,7 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
     <button class="pastebtn dirbtn" onclick="NQDir.open()" aria-label="التحويلات الداخلية" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg> التحويلات</button></div>
   <div class="keypad" id="keypad"></div>
   <div class="dialrow">
-    <button class="side" onclick="NQDir.open()" aria-label="التحويلات" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
+    <button class="side" id="btnSide" onclick="dialSide()" aria-label="التحويلات" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
     <button class="round green" id="callBtn" onclick="NQPhone.call(dialNum.textContent)" aria-label="اتصال">
       <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
     </button>
@@ -2300,6 +2300,12 @@ function dialDel() {
   b.onclick = () => { if (!long) dialDel(); long = false; };
 })();
 /* جهات الاتصال: التطبيق بيفتح قايمة الأسماء وبيرجّع الرقم */
+/* الزرار اللي جنب الاتصال: في تطبيق الأندرويد بيفتح جهات اتصال الموبايل على طول، وفي غيره التحويلات الداخلية */
+const HAS_PHONE_BOOK = !!(window.Android && Android.pickContact);
+function dialSide() { if (HAS_PHONE_BOOK) pickPhoneContact(); else NQDir.open(); }
+if (HAS_PHONE_BOOK) document.addEventListener("DOMContentLoaded", () => { const b = document.getElementById("btnSide"); if (!b) return;
+  b.title = b.ariaLabel = "جهات الاتصال"; b.setAttribute("aria-label", "جهات الاتصال");
+  b.innerHTML = '<svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 8h3M3 12h3M3 16h3M12.5 11.5a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4zM9 16.5c.6-1.8 2-2.7 3.5-2.7s2.9.9 3.5 2.7"/></svg>'; });
 function pickContact() { NQBook.list(); }
 function pickPhoneContact() {
   if (window.Android && Android.pickContact) Android.pickContact();
