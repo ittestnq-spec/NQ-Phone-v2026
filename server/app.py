@@ -87,7 +87,7 @@ async def remember_ip(request, call_next):
     finally:
         CLIENT_IP.reset(tok)
 HTPASSWD = Path(os.environ.get("NQ_CONF", "/etc/nq-calls")) / "htpasswd"
-LEADER_DENY = re.compile(r"^/api/(rubric|taxonomy|teams|logins|crm/settings|ownership/settings|ops/|wa\b|eng\b|goals/settings|goals/manual|workcal|wai/diag|wai/repair|wai/verify|ops/gw-events)")
+LEADER_DENY = re.compile(r"^/api/(rubric|taxonomy|teams|logins|crm/settings|ownership/settings|ops/|wa\b|eng\b|goals/settings|goals/manual|workcal|wai/diag|wai/repair|wai/verify|ops/gw-events|reps/suspend)")
 
 
 def _teams_file() -> dict:
@@ -518,6 +518,12 @@ def config():
         hidden = set()
     if hidden:
         reps["reps"] = [r for r in reps.get("reps", []) if str(r.get("id")) not in hidden]
+    sus = SUSP.load()   # ⏸ التحويلات الموقوفة: بتفضل في التقارير بعلامة «موقوفة»
+    for r in reps.get("reps", []):
+        x = sus.get(str(r.get("id")))
+        if x:
+            r["suspended"] = x.get("at", "") or "1"
+            r["name"] = (r.get("name") or str(r.get("id"))) + " ⏸ موقوفة"
     reps["aiEnabled"] = bool(os.environ.get("ANTHROPIC_API_KEY"))
     return reps
 
@@ -611,6 +617,8 @@ def _prune_fails(now: float):
 def check_ext_password(ext: str, password: str) -> bool:
     if not re.fullmatch(r"\d{2,6}", ext or ""):
         return False
+    if SUSP.is_suspended(ext):   # ⏸ تحويلة موقوفة: التطبيق بيخرج لوحده لما يشوف الرد ده
+        raise HTTPException(403, SUSP.MSG)
     now = time.time()
     # الحد لكل (تحويلة + IP): حد غريب بيجرّب باسوردات غلط مايقدرش يقفل التحويلة على الموظف نفسه.
     # وحد أكبر على التحويلة كلها ضد التخمين من أجهزة كتير.
@@ -1482,6 +1490,11 @@ import goals as GOALS  # noqa: E402
 app.include_router(GOALS.router)
 import opening as OPENING  # noqa: E402
 app.include_router(OPENING.router)
+import suspend as SUSP  # noqa: E402
+app.include_router(SUSP.router)
+SUSP.CTX.update(dir=DATA_DIR, tz=TZ, asterisk=OPS.asterisk, scope=lambda: SCOPE.get(), on_change=SIP_CACHE.clear,
+                names=lambda: {str(r.get("id")): str(r.get("name", "")).replace(" ⏸ موقوفة", "") for r in config().get("reps", [])})
+PORTAL.CTX.update(suspended=SUSP.is_suspended)
 import diag as DIAG  # noqa: E402
 app.include_router(DIAG.router)
 DIAG.CTX.update(dir=DATA_DIR, tz=TZ, scope=lambda: SCOPE.get(), check_ext=lambda e, p: check_ext_password(e, p),
@@ -1496,6 +1509,9 @@ app.include_router(TODO.router)
 import remotedial as RDIAL  # noqa: E402
 app.include_router(RDIAL.router)
 RDIAL.CTX.update(check_ext=lambda e, p: check_ext_password(e, p))
+import voip as VOIP  # noqa: E402
+app.include_router(VOIP.router)
+VOIP.CTX.update(dir=DATA_DIR, check_ext=lambda e, p: check_ext_password(e, p))
 TODO.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
                 names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
 def _lookup_extra(number: str) -> dict:

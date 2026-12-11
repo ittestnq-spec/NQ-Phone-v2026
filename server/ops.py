@@ -270,11 +270,33 @@ def clear_alert(key: str, text: str = ""):
 
 
 # ------------------------------------------------------------------ فحص السيستم
+# أجهزة الشرايح: «أول تحويلة:عدد البورتات» لكل جهاز بالترتيب (جهاز n = dinastarN)
+# الأجهزة 1–4 عليها 4 شرايح (100–115)، وجهاز 5 (اتضاف 12/2026) عليه 16 شريحة (201–216).
+# يتغيّر من /etc/nq-calls/env بـ NQ_GW_LAYOUT=100:4,104:4,108:4,112:4,201:16
+GW_LAYOUT_DEFAULT = "100:4,104:4,108:4,112:4,201:16"
+
+
+def _gw_layout() -> list:
+    lay = os.environ.get("NQ_GW_LAYOUT", "").strip()
+    if not lay and any(os.environ.get(k) for k in ("NQ_GW_BASE", "NQ_GW_PORTS", "NQ_GW_COUNT")):
+        # الإعداد القديم: كل الأجهزة نفس عدد البورتات وورا بعض
+        base, per, n = int(os.environ.get("NQ_GW_BASE", "100")), int(os.environ.get("NQ_GW_PORTS", "4")), int(os.environ.get("NQ_GW_COUNT", "4"))
+        return [(base + i * per, per) for i in range(n)]
+    out = []
+    for part in (lay or GW_LAYOUT_DEFAULT).split(","):
+        try:
+            b, n = part.strip().split(":")
+            if int(n) > 0:
+                out.append((int(b), int(n)))
+        except ValueError:
+            continue
+    return out
+
+
 def devices() -> list:
-    """أجهزة الشرايح: جهاز n = dinastarN وعليه 4 تحويلات (جهاز 1: 100–103، جهاز 2: 104–107 …)"""
-    base, per, n = int(os.environ.get("NQ_GW_BASE", "100")), int(os.environ.get("NQ_GW_PORTS", "4")), int(os.environ.get("NQ_GW_COUNT", "4"))
+    """أجهزة الشرايح: جهاز n = dinastarN، وكل جهاز ليه أول تحويلة وعدد بورتات (جهاز 1: 100–103 … جهاز 5: 201–216)"""
     return [{"trunk": f"{CTX['trunk']}{i}", "name": f"جهاز {i}", "no": i,
-             "exts": [str(base + (i - 1) * per + k) for k in range(per)]} for i in range(1, n + 1)]
+             "exts": [str(base + k) for k in range(per)]} for i, (base, per) in enumerate(_gw_layout(), 1)]
 
 
 def device_of(ext) -> dict | None:

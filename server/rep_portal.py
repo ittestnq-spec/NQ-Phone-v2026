@@ -27,7 +27,7 @@ FAILS: dict = {}
 # بتتظبط من app.py
 CTX = {"dir": Path("/var/lib/nq-calls"), "sip_secret": None, "check_ext": None, "names": lambda: {},
        "analysis": None, "calls": None, "rubric": lambda: [], "lessons": lambda: {},
-       "appointments": lambda: [], "conflicts": lambda: [], "training": lambda e: None, "sim_only": lambda: set(), "tz": dt.timezone(dt.timedelta(hours=3))}
+       "appointments": lambda: [], "conflicts": lambda: [], "training": lambda e: None, "sim_only": lambda: set(), "suspended": lambda e: False, "tz": dt.timezone(dt.timedelta(hours=3))}
 
 
 # ------------------------------------------------------------------ تخزين الحسابات
@@ -160,6 +160,8 @@ async def app_login(request: Request):
         if user.isdigit() and user in users:
             raise HTTPException(401, "التحويلة دي ليها اسم مستخدم — ادخل بيه")
         raise HTTPException(401, "اسم المستخدم أو كلمة السر غلط")
+    if CTX["suspended"](ext):   # ⏸ التحويلة موقوفة من المدير
+        raise HTTPException(403, "التحويلة دي موقوفة مؤقتًا — كلّم المدير")
     if str(ext) in CTX["sim_only"]():   # موظف شريحة بس: مفيش سنترال — بنديله توكن ثابت للتطبيق
         if ext not in users:
             raise HTTPException(401, "الموظف ده لازم يدخل باسم مستخدم — اعمله حساب من شاشة الموظفين")

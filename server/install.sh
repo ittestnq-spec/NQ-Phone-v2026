@@ -31,7 +31,7 @@ apt-get install -y -qq python3-venv python3-pip apache2-utils >/dev/null
 
 echo "== app files"
 mkdir -p "$APP" "$CONF" "$DATA/analysis"
-cp -r "$SRC"/app.py "$SRC"/files_api.py "$SRC"/rubric.py "$SRC"/taxonomy.py "$SRC"/appointments.py "$SRC"/ownership.py "$SRC"/rep_portal.py "$SRC"/training.py "$SRC"/ops.py "$SRC"/targets.py "$SRC"/todo.py "$SRC"/remotedial.py "$SRC"/goals.py "$SRC"/opening.py "$SRC"/diag.py "$SRC"/workcal.py "$SRC"/wa.py "$SRC"/eng.py "$SRC"/wainbox.py "$SRC"/analyzer.py "$SRC"/requirements.txt "$SRC"/static "$APP"/
+cp -r "$SRC"/app.py "$SRC"/files_api.py "$SRC"/rubric.py "$SRC"/taxonomy.py "$SRC"/appointments.py "$SRC"/ownership.py "$SRC"/rep_portal.py "$SRC"/training.py "$SRC"/ops.py "$SRC"/targets.py "$SRC"/todo.py "$SRC"/remotedial.py "$SRC"/goals.py "$SRC"/opening.py "$SRC"/suspend.py "$SRC"/voip.py "$SRC"/diag.py "$SRC"/workcal.py "$SRC"/wa.py "$SRC"/eng.py "$SRC"/wainbox.py "$SRC"/analyzer.py "$SRC"/requirements.txt "$SRC"/static "$APP"/
 [[ -f "$CONF/reps.json" ]] || cp "$SRC/reps.example.json" "$CONF/reps.json"
 VER="$(cat "$SRC/../VERSION" 2>/dev/null || echo "?")"
 echo "$VER" > "$APP/VERSION" 2>/dev/null || true
@@ -169,6 +169,8 @@ cat > /etc/apache2/sites-available/nq-calls.conf <<EOF
   ProxyPass        /calls-app/login http://127.0.0.1:8090/app/login
   ProxyPassReverse /calls-app/login http://127.0.0.1:8090/app/login
   ProxyPass        /calls-app/version http://127.0.0.1:8090/app/version
+  ProxyPass        /calls-app/voip-token http://127.0.0.1:8090/app/voip-token
+  ProxyPass        /calls-app/voip-ready http://127.0.0.1:8090/app/voip-ready
   ProxyPassReverse /calls-app/version http://127.0.0.1:8090/app/version
   ProxyPass        /calls-app/diag http://127.0.0.1:8090/app/diag
   ProxyPassReverse /calls-app/diag http://127.0.0.1:8090/app/diag
@@ -344,6 +346,30 @@ exten => s,1,Set(NQA=${DB(NQSPY/${CALLERID(num)})})
  same => n,Hangup()
 ;; NQ-SPY-END
 SPY
+sed -i '/;; NQ-IOS-BEGIN/,/;; NQ-IOS-END/d' "$EC"
+cat >> "$EC" <<'IOS'
+;; NQ-IOS-BEGIN  (رنّة الآيفون والتطبيق مقفول — بيتكتب تاني مع كل تحديث. بيتفعّل لكل تحويلة بـ: sudo nq-ios on 105)
+[nq-ios-wake]
+exten => _X.,1,NoOp(NQ iOS wake ${EXTEN})
+ same => n,Ringing()
+ same => n,Set(NQID=nq${UNIQUEID})
+ same => n,Set(NQN=${CURL(http://127.0.0.1:8090/app/voip-push?ext=${EXTEN}&id=${NQID}&num=${URIENCODE(${CALLERID(num)})}&name=${URIENCODE(${CALLERID(name)})})})
+ same => n,GotoIf($["${NQN}" = "" | "${NQN}" = "0"]?dial)
+ same => n,Set(I=0)
+ same => n(w),GotoIf($["${CURL(http://127.0.0.1:8090/app/voip-wait?id=${NQID})}" = "1"]?dial)
+ same => n,Wait(0.5)
+ same => n,Set(I=$[${I} + 1])
+ same => n,GotoIf($[${I} < 30]?w)
+ same => n(dial),Set(NQD=${PJSIP_DIAL_CONTACTS(${EXTEN})})
+ same => n,GotoIf($["${NQD}" = ""]?gone)
+ same => n,Dial(${NQD},,b(nq-ios-hdr^s^1(${NQID})))
+ same => n,Hangup()
+ same => n(gone),Hangup(18)
+[nq-ios-hdr]
+exten => s,1,Set(PJSIP_HEADER(add,X-NQ-Push)=${ARG1})
+ same => n,Return()
+;; NQ-IOS-END
+IOS
 chown asterisk:asterisk "$EC" 2>/dev/null
 asterisk -rx "module load app_confbridge.so" >/dev/null 2>&1 || true
 asterisk -rx "dialplan reload" >/dev/null 2>&1 || true
@@ -374,6 +400,22 @@ if [[ "${1:-}" == update ]]; then
   TOK=$(grep -s '^NQ_UPDATE_TOKEN=' "$F" | tail -1 | cut -d= -f2- || true)
   AUTH=(); [[ -n "$TOK" ]] && AUTH=(-c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%s' "$TOK" | base64 -w0)")
   if GIT_TERMINAL_PROMPT=0 git "${AUTH[@]}" ls-remote -q "$R" HEAD >/dev/null 2>&1; then echo "✔ السيرفر شايف الريبو — sudo nq-update هيتحدّث منه"; else echo "✖ السيرفر مش قادر يوصل للريبو — لو Private حط توكن صح"; exit 1; fi
+  exit 0
+fi
+if [[ "${1:-}" == apple ]]; then
+  echo "مفتاح الإشعارات من حساب أبل (developer.apple.com ← Keys ← مفتاح عليه Apple Push Notifications service):"
+  read -rp "Key ID (10 حروف): " KID; read -rp "Team ID (10 حروف — من Membership): " TID
+  read -rp "Bundle ID للتطبيق [sa.nq.phone]: " BID; BID=${BID:-sa.nq.phone}
+  echo "الصق محتوى ملف الـ .p8 كله (من سطر BEGIN لسطر END) — مش هيتسجل في أي مكان غير السيرفر:"
+  P8=""; while IFS= read -r L; do P8+="$L"$'\n'; [[ "$L" == *"END PRIVATE KEY"* ]] && break; done
+  KID=$(printf '%s' "$KID" | tr -d '[:space:]'); TID=$(printf '%s' "$TID" | tr -d '[:space:]')
+  [[ "$KID" =~ ^[A-Z0-9]{10}$ && "$TID" =~ ^[A-Z0-9]{10}$ ]] || { echo "✖ الـ Key ID والـ Team ID لازم يكونوا 10 حروف/أرقام كابيتال"; exit 1; }
+  [[ "$P8" == *"BEGIN PRIVATE KEY"* && "$P8" == *"END PRIVATE KEY"* ]] || { echo "✖ محتوى الـ .p8 ناقص"; exit 1; }
+  umask 027; printf '%s' "$P8" > /etc/nq-calls/apns.p8; chown root:asterisk /etc/nq-calls/apns.p8; chmod 640 /etc/nq-calls/apns.p8
+  /opt/nq-calls/venv/bin/python -c "from cryptography.hazmat.primitives import serialization as s;s.load_pem_private_key(open('/etc/nq-calls/apns.p8','rb').read(),None)" 2>/dev/null || { echo "✖ ملف الـ .p8 مش سليم — انسخه تاني كامل"; exit 1; }
+  setv NQ_APNS_KEY_ID "$KID"; setv NQ_APNS_TEAM_ID "$TID"; setv NQ_APNS_TOPIC "$BID"
+  systemctl restart nq-calls
+  echo "✔ مفتاح أبل اتحفظ. فعّل الآيفون لكل تحويلة بـ: sudo nq-ios on 105"
   exit 0
 fi
 if [[ "${1:-}" == crm-login ]]; then
@@ -591,6 +633,47 @@ done
 [[ "$MODE" == on ]] && echo "✔ انتظار المكالمات اتفتح"
 CW
 chmod 755 /usr/local/bin/nq-callwaiting
+
+# رنّة الآيفون والتطبيق مقفول: التحويلة بتعدّي على nq-ios-wake (push → يستنى التطبيق يصحى → يرن)
+cat > /usr/local/bin/nq-ios <<'NQIOS'
+#!/bin/bash
+# sudo nq-ios on 105 106   -> التحويلات دي ترن على الآيفون حتى لو التطبيق مقفول
+# sudo nq-ios on all       -> كل التحويلات
+# sudo nq-ios off 105      -> ترجع زي الأول (off all = الكل)
+# sudo nq-ios              -> مين متفعّل + الأجهزة المسجلة + آخر الإشعارات
+set -e
+MODE="${1:-show}"; shift || true
+U=$(sed -n "s/.*AMPDBUSER'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
+P=$(sed -n "s/.*AMPDBPASS'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
+N=$(sed -n "s/.*AMPDBNAME'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null); N=${N:-asterisk}
+SQL() { MYSQL_PWD="$P" mysql -N -u"$U" "$N" -e "$1"; }
+if [[ "$MODE" == show ]]; then
+  echo "التحويلات اللي بترن على الآيفون والتطبيق مقفول:"
+  SQL "SELECT id FROM devices WHERE dial LIKE 'Local/%@nq-ios-wake%'" | sed 's/^/  /' | grep . || echo "  (ولا واحدة)"
+  echo; curl -s http://127.0.0.1:8090/app/voip-status | python3 -c 'import json,sys;j=json.load(sys.stdin);print("مفتاح أبل:", "✔ متظبط" if j["configured"] else "✖ ناقص (sudo nq-setkey apple)");print("أجهزة آيفون متسجلة:", j["devices"] or "ولا جهاز لسه — افتح التطبيق وسجّل دخول")'
+  echo; echo "آخر الإشعارات:"; tail -5 /var/lib/nq-calls/voip.log 2>/dev/null || echo "  (لسه)"
+  exit 0
+fi
+[[ "$MODE" == on || "$MODE" == off ]] && [[ $# -gt 0 ]] || { echo "الاستخدام: sudo nq-ios on|off 105 [106 ...]"; exit 1; }
+asterisk -rx "module show like func_curl" | grep -q func_curl || { echo "✖ موديول func_curl مش شغال في السنترال"; exit 1; }
+# all = كل التحويلات (اللي مالهاش آيفون متسجّل بترن على طول زي الأول)
+[[ "$1" == all ]] && set -- $(SQL "SELECT id FROM devices WHERE tech='pjsip' AND (dial=CONCAT('PJSIP/',id) OR dial=CONCAT('Local/',id,'@nq-ios-wake')) ORDER BY id")
+for e in "$@"; do
+  [[ "$e" =~ ^[0-9]{2,6}$ ]] || { echo "✖ $e مش رقم تحويلة"; continue; }
+  CUR=$(SQL "SELECT dial FROM devices WHERE id='$e'")
+  [[ -n "$CUR" ]] || { echo "✖ التحويلة $e مش موجودة"; continue; }
+  if [[ "$MODE" == on ]]; then
+    [[ "$CUR" == PJSIP/$e || "$CUR" == Local/$e@nq-ios-wake ]] || { echo "✖ $e: الـ Dial بتاعها '$CUR' — مش هغيّره"; continue; }
+    D="Local/$e@nq-ios-wake"
+  else D="PJSIP/$e"; fi
+  SQL "UPDATE devices SET dial='$D' WHERE id='$e'; UPDATE sip SET data='$D' WHERE id='$e' AND keyword='dial'"
+  asterisk -rx "database put DEVICE $e/dial $D" >/dev/null
+  echo "✔ $e: $D"
+done
+asterisk -rx "dialplan reload" >/dev/null
+[[ "$MODE" == on ]] && echo "خلاص — افتح تطبيق الآيفون مرة وسجّل دخول على التحويلة، وبعدها يرن حتى لو مقفول"
+NQIOS
+chmod 755 /usr/local/bin/nq-ios
 
 echo "== check"
 # اللوحة محتاجة تسجيل دخول دلوقتي — بنتأكد إن السيرفر شغال من الصفحة الرئيسية (مش محمية)
