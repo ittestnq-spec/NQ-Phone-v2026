@@ -59,6 +59,7 @@ if sync_playwright:
                 # قايمة «عرض»
                 pg.click("#viewBtn"); pg.wait_for_timeout(100)
                 need(pg.is_visible("#viewMenu"), f"[{vw}] قايمة «عرض» ماتفتحتش")
+                need(["overlay", True] in pg.evaluate("__calls"), f"[{vw}] القايمة لازم تطلع فوق التليفون واللوحة (overlay) — من غيره بتتفتح وراهم ومش باينة (2.8.0)")
                 need("NQ Phone 2.8.0" in pg.inner_text("#viewMenu"), f"[{vw}] رقم النسخة لازم يبان في قايمة «عرض»")
                 pg.click("#segSize button[data-v=large]"); pg.click("#zIn"); pg.click("#segDen button[data-v=compact]"); pg.click("#segFont button[data-v=plex]")
                 calls = pg.evaluate("__calls")
@@ -66,6 +67,7 @@ if sync_playwright:
                     need(c in calls, f"[{vw}] {c} ماوصلش للبرنامج: {calls}")
                 pg.mouse.click(5, vh - 5); pg.wait_for_timeout(100)
                 need(not pg.is_visible("#viewMenu"), f"[{vw}] القايمة لازم تتقفل لما تدوس برّه")
+                need(pg.evaluate("__calls")[-1] == ["overlay", False], f"[{vw}] بعد قفل القايمة التليفون لازم يرجع يظهر (overlay false)")
                 # رنة وانت في شاشة السجل
                 pg.evaluate("s => __fire('onState', s)", {**st, "inCall": True, "ringing": True, "callNum": "0501234567", "callName": "مؤسسة النور"})
                 need(pg.is_visible("#callBar") and not pg.is_visible("#palBtn"), f"[{vw}] شريط المكالمة لازم يظهر مكان البحث وقت الرنة")
