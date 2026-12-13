@@ -6,7 +6,24 @@ on:
 permissions:
   contents: write
 jobs:
+  # الاختبارات الأول: لو أي واحد فشل، النسخة مابتتبنيش ومابتوصلش للموظفين خالص
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Install
+        run: pip install -q -r server/requirements.txt httpx playwright
+      - name: Desktop tests (syntax + UI + guard + call continuity + real-browser smoke)
+        run: |
+          set -e
+          python tests/check_syntax.py
+          for f in tests/test_ui_phone.py tests/test_desktop_guard.py tests/test_call_continuity.py tests/test_desktop_smoke.py; do echo "== $f"; python "$f"; done
   win:
+    needs: test
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

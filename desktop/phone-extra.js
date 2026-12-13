@@ -233,10 +233,9 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
           if (P && P.session && !P.session.isEnded()) {
             if (window.__nqHangAt && Date.now() - window.__nqHangAt > 10000 && !P.held) { try { P._forceReset(); } catch (e) {} return; }
             if (P._clearStale && P._clearStale()) return;
-            try {
-              const s2 = P.session, age2 = P.started instanceof Date ? Date.now() - P.started.getTime() : NaN;
-              if (P.direction === "out" && !P.callStart && !(s2 && s2._nqSig && s2._nqSig.p) && !isNaN(age2) && age2 > 45000) { try { P._forceReset(); } catch (e) {} return; }
-            } catch (e) {}
+            /* 2.6.7: قاعدة «45 ثانية من غير تقدّم SIP» اتشالت — أجهزة Dinstar مش بتبعت رنين (180/183)،
+               فكل مكالمة صادرة حقيقية بتفضل من غير تقدّم لحد ما العميل يرد، والقاعدة كانت بتقفلها.
+               المكالمة اللي محدش ردّ عليها بيقفلها NQGuard بعد 70 ثانية برسالة «لم يرد». */
           }
         } catch (e) {}
       }
@@ -355,12 +354,7 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
          ولا رد) من أكتر من 45 ثانية. مكالمة حقيقية بيوصلها تقدّم خلال
          ثواني، وTimer B بتاع SIP نفسه بيقتلها عند 32 ثانية — فاللي لسه
          من غير تقدّم بعد 45 ثانية ده زومبي مش مكالمة. */
-      try {
-        const s = P.session;
-        const age = (P.started instanceof Date) ? (Date.now() - P.started.getTime()) : (typeof P.started === "number" ? Date.now() - P.started : NaN);
-        const progressed = !!(s && s._nqSig && s._nqSig.p);
-        if (P.direction === "out" && !P.callStart && !progressed && !isNaN(age) && age > 45000) { return exitCallScreen("no-progress-45s"); }
-      } catch (e) {}
+      /* 2.6.7: قاعدة no-progress-45s اتشالت (كانت بتقفل مكالمات صادرة حقيقية لسه بترن — شوف فوق). */
       /* قاعدة أرض الواقع: شاشة المكالمة (scrCall) ظاهرة باستمرار أكتر من
          دقيقتين ولسه على النص الافتراضي «جاري الاتصال…» من غير عدّاد ولا
          رد — مكالمة حقيقية كانت غيّرت النص ده خلال ثانيتين (NQGuard).

@@ -75,7 +75,7 @@ tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
 need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
 _all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
 need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
-need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.6"') == 1, "النسخة لازم تبقى 2.6.6")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.7"') == 1, "النسخة لازم تبقى 2.6.7")
 # 2.6.6: ممنوع أي قاعدة CSS في الديسكتوب تفرض display على شاشة (#scrXxx) من غير .on — بتخلّيها ظاهرة دايمًا فوق الباقي
 import re as _re
 for _f in (R / "desktop/theme").glob("*.css"):
@@ -119,9 +119,11 @@ need("@media (min-width:900px)" in pd and "@media (max-width:899px)" in pd and "
 # (ب) جلسة صادرة ماوصلهاش تقدّم SIP بعد 45 ثانية بتتمسح (no-progress-45s)
 # (ج) شاشة ظاهرة أكتر من دقيقتين على النص الافتراضي بتتمسح (screen-age-120s)
 # (د) الشريط العائم بيتعاد إظهاره دورياً طول ما شاشة المكالمة ظاهرة
-need(all(x in px for x in ["exitCallScreen", "no-progress-45s", "screen-age-120s", "callOnSince", "nqDiag", "hangup", "nqCallBar"]), "حارس 2.6.4 (خروج غير مشروط + زومبي بالتقدّم/عمر الشاشة + إعادة إظهار الشريط) ناقص من phone-extra.js")
+need(all(x in px for x in ["exitCallScreen", "screen-age-120s", "callOnSince", "nqDiag", "hangup", "nqCallBar"]), "حارس 2.6.4 (خروج غير مشروط + عمر الشاشة + إعادة إظهار الشريط) ناقص من phone-extra.js")
 need('if (callScreenOn()) exitCallScreen("hangup")' in px, "زرار الإنهاء لازم يخرج دايماً بعد 1.5 ثانية من غير شرط الجلسة الحية")
-need("45000" in px and "120000" in px and "_nqSig.p" in px, "قاعدتا الزومبي (45 ثانية من غير تقدّم / دقيقتين على النص الافتراضي) ناقصين من phone-extra.js")
+need("120000" in px, "قاعدة الدقيقتين على النص الافتراضي ناقصة من phone-extra.js")
+# 2.6.7: ممنوع تتقفل مكالمة صادرة لمجرد إن مفيش رنين (180/183) — Dinstar مش بيبعته، فالمكالمات الحقيقية كانت بتتقفل عند 45 ثانية
+need("age > 45000" not in px and "age2 > 45000" not in px, "قاعدة no-progress-45s رجعت — بتقفل مكالمات حقيقية لسه بترن")
 need("position:static" in pd and "width:auto" in pd, "في العمود الواحد #callSide لازم ترجع static بعرض تلقائي — وإلا بتفضل طايرة فوق المحتوى وبطاقتها بتتداخل مع الأزرار")
 need('html[data-theme="dark"] #nqCallBar' in pd and "#3FC1C4" in pd, "الشريط العائم لازم يبان في الثيم الغامق (حد تيل واضح) — كان شبه مختفي على خلفية شاشة المكالمة الداكنة")
 need("verChip{display:none}" not in shc, "رقم النسخة لازم يظهر دايماً في الهيدر — قاعدة إخفائه في الأحجام غير الكبيرة لازم تتشال")

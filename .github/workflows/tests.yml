@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: "20"
       - name: Install
-        run: pip install -q -r server/requirements.txt httpx pyflakes
+        run: pip install -q -r server/requirements.txt httpx pyflakes playwright
       - name: Syntax (Python / JS / bash) + phone.html copy
         run: python tests/check_syntax.py
       - name: Pyflakes (أخطاء واضحة في كود السيرفر)
