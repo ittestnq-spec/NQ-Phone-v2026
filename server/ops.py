@@ -1041,6 +1041,7 @@ async def app_inbox(request: Request):
               "device": d["no"] if d else None, "port": d["exts"].index(ext) if d else None,
               "deviceUp": gateway_for(ext) == "up",
               "simState": _ss.get("state"), "simSince": _ss.get("since"), "simLastDown": _ss.get("lastDown"),
+              "simReason": _ss.get("reason"),
               **(CTX.get("sims", lambda: {})().get(ext) or {})}
         return JSONResponse({"gateway": gateway_for(ext), "me": me, "line": ln, "waUnread": wa_unread,
                              "callbacks": [c for c in callbacks() if c["ext"] == ext],
@@ -1091,7 +1092,9 @@ def _flat(x, pre="") -> dict:
 
 
 def _port_events(data) -> list:
-    """بيطلّع [(port, state)] من أي شكل JSON/فورم — state = off / on / None"""
+    """بيطلّع [(port, state, txt, has_iccid)] من أي شكل JSON/فورم — state = off / on / None.
+    has_iccid = الجهاز قاري الشريحة (فيه ICCID في الحدث) ولا لأ — ده اللي بيفرّق
+    بين «الشريحة موجودة بس مش مسجلة على الشبكة» و«الشريحة مش باينة أصلاً»."""
     rows = []
     items = data if isinstance(data, list) else (data.get("register") or data.get("ports") or data.get("port_status") or data.get("data") or [data]) if isinstance(data, dict) else []
     if isinstance(items, dict):
@@ -1105,8 +1108,9 @@ def _port_events(data) -> list:
                 break
         txt = " ".join(f"{k}={v}" for k, v in f.items() if not re.search(r"port|time|date|sn|mac|ip|id$", k, re.I))
         st = "off" if SIM_OFF.search(txt) else "on" if SIM_ON.search(txt) else None
+        has_iccid = any(re.search(r"iccid", k, re.I) and str(v).strip() for k, v in f.items())
         if port is not None:
-            rows.append((port, st, txt[:200]))
+            rows.append((port, st, txt[:200], has_iccid))
     return rows
 
 
@@ -1130,13 +1134,16 @@ async def gw_event(request: Request):
         devs = devices()
         d = devs[dev - 1] if 1 <= dev <= len(devs) else None
         names = CTX["names"]() if CTX.get("names") else {}
-        for port, st, txt in _port_events(data):
+        for port, st, txt, has_iccid in _port_events(data):
             if not d or not (0 <= port < len(d["exts"])):
                 continue
             ext = d["exts"][port]
             key = f"sim:{ext}"
             who = names.get(ext, "")
-            if st in ("off", "on"):   # حالة كل شريحة + آخر مرة فصلت/رجعت
+            # سبب الوقفة من الحدث نفسه: فيه ICCID يعني الجهاز قاري الشريحة
+            # والمشكلة تسجيل على الشبكة، ومفيش ICCID يعني الشريحة مش باينة أصلاً.
+            reason = ("no_network" if has_iccid else "not_seen") if st == "off" else None
+            if st in ("off", "on"):   # حالة كل شريحة + آخر مرة فصلت/رجعت + سبب الوقفة
                 with LOCK:
                     ss = _jload("sim_state.json", {})
                     x = ss.setdefault(ext, {})
@@ -1145,9 +1152,15 @@ async def gw_event(request: Request):
                     x["state"] = st
                     x["lastDown" if st == "off" else "lastUp"] = now().isoformat()
                     x.update(device=d["name"], port=port)
+                    if reason:
+                        x["reason"] = reason
+                        x["iccidSeen"] = has_iccid
+                    else:
+                        x.pop("reason", None)
+                        x.pop("iccidSeen", None)
                     _jsave("sim_state.json", ss)
             if st == "off":
-                raise_alert(key, f"📵 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} اتشالت أو وقفت — {d['name']} بورت {port}")
+                raise_alert(key, f"📵 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} {('موجودة بس مش مسجلة على الشبكة' if reason == 'no_network' else 'مش باينة في البورت')} — {d['name']} بورت {port}")
             elif st == "on":
                 clear_alert(key, f"📶 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} رجعت تشتغل — {d['name']} بورت {port}")
         return {"ok": True}
