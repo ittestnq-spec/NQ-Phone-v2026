@@ -257,7 +257,13 @@ html[data-nq][data-nq] body #scrCall .cnote textarea { min-height:64px !importan
   html[data-nq][data-nq] body #scrCall #callSide { overflow-y:auto !important; overflow-x:hidden !important; min-height:0 !important; z-index:1 !important; }
 }
 @media (max-width:899px) {
-  html[data-nq][data-nq] body #scrCall #callSide { overflow:visible !important; max-height:none !important; }
+  /* إصلاح 2.6.4 (تداخل لوحة العميل مع الأزرار): phone.html بيثبّت #callSide
+     absolute (left:24px, top:24px, bottom:24px, width:400px) في ثيم v2،
+     والقاعدة دي ماكانتش بتتلغي في العمود الواحد — فاللوحة كانت طايرة
+     فوق المحتوى المتمركز وبطاقتها (ملخص وتحليل المكالمة) كانت بتعدّي
+     تحت أزرار واتساب/مكالمة ثانية. في العمود الواحد اللوحة لازم ترجع
+     لتدفق الشاشة العادي (static) فوق الأزرار مش فوقها. */
+  html[data-nq][data-nq] body #scrCall #callSide { overflow:visible !important; max-height:none !important; position:static !important; width:auto !important; left:auto !important; top:auto !important; bottom:auto !important; }
 }
 html[data-nq][data-nq] body #scrCall #callSide > * { flex-shrink:0 !important; }
 #nqCallAnalysis { background:var(--n-surface) !important; border:1px solid var(--n-line) !important; color:var(--n-text) !important; box-shadow:var(--n-shadow) !important; flex-shrink:0 !important; }
@@ -281,6 +287,10 @@ body.nq-focus #nqCallBar .nq-who { display:none !important; }
 body.nq-focus #nqCallBar .nq-eq { display:none !important; }
 body.nq-focus #nqCallBar .nq-btns button[data-k="side"] { display:none !important; }
 body.nq-focus #nqCallBar .nq-btns button { padding:5px 7px !important; font-size:11.5px !important; }
+/* الشريط في الثيم الغامق: خلفيته (#13202F) كانت شبه خلفية شاشة المكالمة
+   الداكنة فكان شبه مختفي في السكرين شوتات رغم إنه موجود — إصلاح 2.6.4:
+   خلفية أفتح وحد تيل واضح وظل قوي عشان يبان كشريط عائم مميز في الثيمين. */
+html[data-theme="dark"] #nqCallBar { background:#1B2C40 !important; border:1.5px solid #3FC1C4 !important; box-shadow:0 10px 32px rgba(0,0,0,.65) !important; }
 
 #nqCtx { position:fixed; z-index:99999; min-width:170px; padding:6px; border-radius:16px; background:var(--n-surface,#fff); color:var(--n-text,#111); border:1px solid var(--n-line,#ddd); box-shadow:0 18px 50px -12px rgba(0,0,0,.55); font:14px/1 inherit; direction:rtl; }
 #nqCtx button { display:flex; align-items:center; gap:10px; width:100%; padding:10px 12px; border:0; background:none; color:inherit; font:inherit; border-radius:8px; cursor:pointer; text-align:start; }

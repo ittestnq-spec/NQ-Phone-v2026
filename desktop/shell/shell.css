@@ -116,7 +116,9 @@ body.mini .brand{padding-top:12px}
 .chip.srch{flex:0 12 320px;min-width:150px;width:auto}
 .chip.srch span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #top>*{flex-shrink:0} #top .ttl,#top .chip.srch{flex-shrink:1}
-body:not([data-size=large]) #verChip{display:none}
+/* إصلاح 2.6.4: رقم النسخة ظاهر دايماً في الهيدر (كان مخفي إلا في الحجم الكبير
+   بقاعدة display:none على الشيب في الأحجام غير الكبيرة — فالمستخدم ماكانش
+   عنده طريقة يتأكد بيها إنه على 2.6.3 فعلاً ولا على نسخة قديمة). */
 #crumb{display:none}
 body:not([data-size=large]) #updChip:not(.avail):not(.busy):not(.err):not(.ok) #updTxt{display:none}
 body:not([data-size=large]) #updChip:not(.avail):not(.busy):not(.err):not(.ok){padding:0 10px}

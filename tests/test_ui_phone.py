@@ -75,7 +75,7 @@ tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
 need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
 _all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
 need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
-need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.3"') == 1, "النسخة لازم تبقى 2.6.3")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.4"') == 1, "النسخة لازم تبقى 2.6.4")
 # ===== إصلاح 2.6.2: شاشة المكالمة تكمّل جوه الشباك (ديسكتوب بس) =====
 # زرار الإنهاء sticky في آخر الشاشة، والشريط العائم أنحف واللوحات تحته،
 # ولوحة العميل بتتقلص، والقايمة الجانبية بتسكرول جوه نفسها.
@@ -104,5 +104,19 @@ need("nqLiveCall" in pv and "liveFlag" in pv, "phoneState لازم تعتمد ع
 # سكرول لوحة العميل في العمودين بس — في العمود الواحد الشاشة هي اللي بتسكرول
 # (السكرول الداخلي كان بيطلع شريط على الشمال جنب صندوق الملاحظة عند 110%)
 need("@media (min-width:900px)" in pd and "@media (max-width:899px)" in pd and "overflow:visible" in pd, "سكرول لوحة العميل لازم يتقيد بالعمودين بس")
+# ===== إصلاح 2.6.4: فشل حارس 2.6.3 — الخروج بقى غير مشروط، والزومبي بقى
+# بيتكشف بالتقدّم وبعمر الشاشة، واللوحة مابقتش بتتداخل، ورقم النسخة ظاهر =====
+# ليه فشل 2.6.3: الحارس كان بيسأل «فيه جلسة حية؟» والزومبي (object موجود
+# ومش منتهي رسمياً لكنه ميت في SIP) كان بيجاوب «أيوه» فكان بيتساب للأبد.
+# (أ) زرار الإنهاء بيخرج دايماً بعد 1.5 ثانية من غير ما يسأل عن الجلسة
+# (ب) جلسة صادرة ماوصلهاش تقدّم SIP بعد 45 ثانية بتتمسح (no-progress-45s)
+# (ج) شاشة ظاهرة أكتر من دقيقتين على النص الافتراضي بتتمسح (screen-age-120s)
+# (د) الشريط العائم بيتعاد إظهاره دورياً طول ما شاشة المكالمة ظاهرة
+need(all(x in px for x in ["exitCallScreen", "no-progress-45s", "screen-age-120s", "callOnSince", "nqDiag", "hangup", "nqCallBar"]), "حارس 2.6.4 (خروج غير مشروط + زومبي بالتقدّم/عمر الشاشة + إعادة إظهار الشريط) ناقص من phone-extra.js")
+need('if (callScreenOn()) exitCallScreen("hangup")' in px, "زرار الإنهاء لازم يخرج دايماً بعد 1.5 ثانية من غير شرط الجلسة الحية")
+need("45000" in px and "120000" in px and "_nqSig.p" in px, "قاعدتا الزومبي (45 ثانية من غير تقدّم / دقيقتين على النص الافتراضي) ناقصين من phone-extra.js")
+need("position:static" in pd and "width:auto" in pd, "في العمود الواحد #callSide لازم ترجع static بعرض تلقائي — وإلا بتفضل طايرة فوق المحتوى وبطاقتها بتتداخل مع الأزرار")
+need('html[data-theme="dark"] #nqCallBar' in pd and "#3FC1C4" in pd, "الشريط العائم لازم يبان في الثيم الغامق (حد تيل واضح) — كان شبه مختفي على خلفية شاشة المكالمة الداكنة")
+need("verChip{display:none}" not in shc, "رقم النسخة لازم يظهر دايماً في الهيدر — قاعدة إخفائه في الأحجام غير الكبيرة لازم تتشال")
 for b in bad: print("✖", b)
 print("ui:", "OK" if not bad else f"{len(bad)} مشكلة"); sys.exit(1 if bad else 0)

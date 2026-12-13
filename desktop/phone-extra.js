@@ -223,13 +223,20 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
          المكالمة طول ما فيه session مش منتهية — فلو الجلسة يتيمة (اتقطعت من
          غير إشعار انتهاء) زرار الرجوع وتبويب «اتصال» بيفضلوا محبوسين في
          scrCall. بنمسح اليتيمة الأول: لو المستخدم ضغط إنهاء من أكتر من 10
-         ثواني ولسه عالقة، أو _clearStale شافها قديمة — فبترجع اللوحة بنفسها. */
+         ثواني ولسه عالقة، أو _clearStale شافها قديمة — فبترجع اللوحة بنفسها.
+         إصلاح 2.6.4: نفس قاعدة الـ 45 ثانية بتاعة الحارس — جلسة صادرة
+         ماوصلهاش أي تقدّم SIP (لا رنين ولا رد) من أكتر من 45 ثانية دي
+         زومبي، والتنقل للوحة بيمسحها فوراً بدل ما يستنى دورة الحارس. */
       if (id === "scrDial") {
         try {
           const P = (typeof NQPhone !== "undefined") ? NQPhone : null;
           if (P && P.session && !P.session.isEnded()) {
             if (window.__nqHangAt && Date.now() - window.__nqHangAt > 10000 && !P.held) { try { P._forceReset(); } catch (e) {} return; }
             if (P._clearStale && P._clearStale()) return;
+            try {
+              const s2 = P.session, age2 = P.started instanceof Date ? Date.now() - P.started.getTime() : NaN;
+              if (P.direction === "out" && !P.callStart && !(s2 && s2._nqSig && s2._nqSig.p) && !isNaN(age2) && age2 > 45000) { try { P._forceReset(); } catch (e) {} return; }
+            } catch (e) {}
           }
         } catch (e) {}
       }
@@ -271,7 +278,23 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
    (مش مجرد شاشة ظاهرة) — فالتنقل لـ scrDial مايرجّعش لشاشة المكالمة
    من غير سبب، وحماية الـ reload/التحديث أثناء المكالمة بتفضل شغالة.
    مفيش أي تغيير في منطق المكالمات نفسه: مكالمة حية (جلسة مش منتهية
-   وأقل من 75 ثانية من غير رد، أو متجاوبة) مابتتلمسش أبداً. */
+   وأقل من 75 ثانية من غير رد، أو متجاوبة) مابتتلمسش أبداً.
+   ---- ليه فشل 2.6.3 على ويندوز حقيقي (تحقيق 2026-12-10) ----
+   المستخدم قفل البرنامج من الـ tray وثبّت 2.6.3 وفتح — ولسه الشاشة
+   المعلقة. فالمشكلة مش نسخة قديمة لسه شغالة، والحارس نفسه ما اشتغلش
+   صح. الدليل: السكرين شوت بيطابق القيم الافتراضية الثابتة في phone.html
+   بالظبط (cNum فاضي، cState «جاري الاتصال…» من غير عدّاد ثواني) — يعني
+   NQGuard._tick مابيركضش للجلسة دي، والجلسة موجودة كـ object ومش منتهية
+   رسمياً لكنها ميتة في طبقة SIP. الحارس بتاع 2.6.3 كان بيسأل «فيه جلسة
+   حية؟» — والزومبي بيجاوب «أيوه» (مش منتهية وصغيرة) فالحارس كان بيسيبه
+   للأبد؛ وhangup كانت بتخرج عن طريق نفس السؤال. إصلاح 2.6.4 بيقلب
+   السؤال: (أ) زرار الإنهاء بيخرج دايماً بعد 1.5 ثانية من غير ما يسأل
+   عن الجلسة — المستخدم قال «اخرج» والـ CANCEL/BYE اتبعت أصلاً؛
+   (ب) الحارس بيمسح جلسة صادرة ماوصلهاش أي تقدّم SIP بعد 45 ثانية
+   (مكالمة حقيقية بيوصلها تقدّم خلال ثواني، وTimer B بيقتلها عند 32 ث)؛
+   (ج) لو الشاشة ظاهرة باستمرار أكتر من دقيقتين ولسه على النص الافتراضي
+   «جاري الاتصال…» من غير عدّاد — بتتمسح مهما قالت الجلسة. مكالمة حية
+   فعلاً (متجاوبة وعدّادها شغال، أو بيرن فعلاً) مابتتلمسش أبداً. */
 (function () {
   if (window.__nqHangFix || !window.NQDesk) return; window.__nqHangFix = 1;
   function liveSession() {
@@ -284,9 +307,39 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
     const c = document.getElementById("scrCall"), i = document.getElementById("scrIncoming");
     return !!( (c && c.classList.contains("on")) || (i && i.classList.contains("on")) );
   }
+  /* متى ظهرت شاشة المكالمة باستمرار (للقاعدة المعتمدة على عمر الشاشة الظاهر) */
+  let callOnSince = 0;
+  function trackScreen() {
+    try { if (callScreenOn()) { if (!callOnSince) callOnSince = Date.now(); } else callOnSince = 0; } catch (e) {}
+  }
+  /* سجل تشخيص خفيف (بيتكتب في ملف سجلات البرنامج على جهاز المستخدم) */
+  let lastDiagAt = 0;
+  function nqDiag(reason) {
+    try {
+      if (Date.now() - lastDiagAt < 5000) return; lastDiagAt = Date.now();
+      if (window.NQDesk && NQDesk.diag) NQDesk.diag({ k: "call_stuck", reason: reason, v: "2.6.4" });
+    } catch (e) {}
+  }
+  /* الخروج من شاشة المكالمة من غير ما يسأل عن حالة الجلسة: مكالمة معلّقة
+     لسه حية بترجع من زرارها، غير كده بنصفّر الجلسة وبنرجع اللوحة — ولو
+     فيه مكالمة معلّقة تانية بنرجّع ليها (زي end() الطبيعي) بدل ما تتساب
+     معلّقة من غير طريق للرجوع. */
+  function exitCallScreen(reason) {
+    try {
+      const P = (typeof NQPhone !== "undefined") ? NQPhone : null;
+      if (!P || !callScreenOn()) return false;
+      const held = P.held;
+      if (!liveSession() && held && !held.isEnded()) { try { P.backToHeld(); } catch (e) {} nqDiag(reason + ":backToHeld"); return true; }
+      try { P._forceReset(); } catch (e) { try { show("scrDial"); } catch (_) {} }
+      if (held && !held.isEnded()) { try { P.backToHeld(); } catch (e) {} }
+      nqDiag(reason);
+      return true;
+    } catch (e) { return false; }
+  }
   /* بيرجّع اللوحة من شاشة مكالمة معلقة؛ بيرجّع true لو اتصرف، false لو مفيش حاجة عالقة. */
   function escapeStuck() {
     try {
+      trackScreen();
       if (!callScreenOn()) { window.__nqHangAt = 0; return false; }
       const P = (typeof NQPhone !== "undefined") ? NQPhone : null;
       if (!P) return false;
@@ -298,20 +351,42 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
         try { P._forceReset(); } catch (e) { try { show("scrDial"); } catch (_) {} }
         return true;
       }
-      /* جلسة حية: امسحها بس لو _clearStale شافها قديمة/ميتة (75 ثانية من غير
-         رد، أو متجاوبة وstatus ‏0). مكالمة شغالة فعلاً مابتتلمسش. */
+      /* جلسة «حية» بس ميتة فعلياً: صادرة وماوصلهاش أي تقدّم SIP (لا رنين
+         ولا رد) من أكتر من 45 ثانية. مكالمة حقيقية بيوصلها تقدّم خلال
+         ثواني، وTimer B بتاع SIP نفسه بيقتلها عند 32 ثانية — فاللي لسه
+         من غير تقدّم بعد 45 ثانية ده زومبي مش مكالمة. */
+      try {
+        const s = P.session;
+        const age = (P.started instanceof Date) ? (Date.now() - P.started.getTime()) : (typeof P.started === "number" ? Date.now() - P.started : NaN);
+        const progressed = !!(s && s._nqSig && s._nqSig.p);
+        if (P.direction === "out" && !P.callStart && !progressed && !isNaN(age) && age > 45000) { return exitCallScreen("no-progress-45s"); }
+      } catch (e) {}
+      /* قاعدة أرض الواقع: شاشة المكالمة (scrCall) ظاهرة باستمرار أكتر من
+         دقيقتين ولسه على النص الافتراضي «جاري الاتصال…» من غير عدّاد ولا
+         رد — مكالمة حقيقية كانت غيّرت النص ده خلال ثانيتين (NQGuard).
+         بتتمسح مهما قالت الجلسة. */
+      try {
+        const cEl = document.getElementById("scrCall");
+        const st = document.getElementById("cState");
+        const stillDefault = st && (st.textContent || "").trim().indexOf("جاري الاتصال") === 0;
+        if (cEl && cEl.classList.contains("on") && callOnSince && Date.now() - callOnSince > 120000 && !P.callStart && stillDefault) { return exitCallScreen("screen-age-120s"); }
+      } catch (e) {}
+      /* القاعدة القديمة: جلسة قديمة/ميتة حسب _clearStale (75 ثانية) */
       try { if (P._clearStale && P._clearStale()) return true; } catch (e) {}
       /* المستخدم ضغط إنهاء من أكتر من 10 ثواني والشاشة لسه عالقة: الـ CANCEL/BYE
          اتبعت أصلاً، فالخروج هنا آمن — الجلسة ماتت من غير إشعار. */
       if (window.__nqHangAt && Date.now() - window.__nqHangAt > 10000 && !held) {
-        try { P._forceReset(); } catch (e) {}
-        return true;
+        return exitCallScreen("hangup-10s");
       }
       return false;
     } catch (e) { return false; }
   }
   /* (أ) غلّف hangup: الأصلية مابتنقّلش أبداً. بعدها بشوية، لو الشاشة لسه
-     ظاهرة ومفيش جلسة حية، بنخرج للوحة بنفسنا. */
+     ظاهرة بنخرج للوحة دايماً من غير ما نسأل عن حالة الجلسة — ده كان فشل
+     2.6.3 بالظبط: الخروج كان بيسأل «فيه جلسة حية؟» والجلسة الزومبي
+     (موجودة ومش منتهية رسمياً لكنها ميتة) كانت بتجاوب «أيوه» فالحارس
+     كان بيسيب الشاشة عالقة للأبد. المستخدم ضغط إنهاء والـ CANCEL/BYE
+     اتبعت أصلاً، فالخروج هنا آمن حتى لو الجلسة شكلها «حية». */
   try {
     if (typeof NQPhone !== "undefined" && NQPhone.hangup && !NQPhone.__nqHangWrapped) {
       NQPhone.__nqHangWrapped = true;
@@ -319,7 +394,7 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
       NQPhone.hangup = function () {
         let r; try { r = origHang(); } catch (e) {}
         window.__nqHangAt = Date.now();
-        setTimeout(() => { try { escapeStuck(); } catch (e) {} }, 1500);
+        setTimeout(() => { try { if (callScreenOn()) exitCallScreen("hangup"); } catch (e) {} }, 1500);
         return r;
       };
     }
@@ -329,6 +404,13 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
      أو من تشغيل أظهر شباك مخفي معلّق. */
   function stuckCheck() {
     try { escapeStuck(); } catch (e) {}
+    /* الشريط العائم لازم يبان طول ما شاشة المكالمة ظاهرة — لو لأي سبب
+       اتخفى، بنرجّعه هنا (دفاع تاني فوق sync() بتاع الشريط نفسه). */
+    try {
+      const c = document.getElementById("scrCall");
+      const b = document.getElementById("nqCallBar");
+      if (c && c.classList.contains("on") && b) b.hidden = false;
+    } catch (e) {}
     /* العلامة بعد الخروج مش قبله: لو الحارس مسح شاشة معلقة، العلامة لازم
        تبقى "0" فوراً مش بعد دورتين — وإلا التنقل لـ scrDial كان هيرجّع
        لشاشة المكالمة تاني من غير جلسة. */
