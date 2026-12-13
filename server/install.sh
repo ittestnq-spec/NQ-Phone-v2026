@@ -709,7 +709,7 @@ for t in $WST; do D=$(A "pjsip show transport $t"); w=$(echo "$D" | val websocke
 done
 grep -qs "wss://127.0.0.1:8089/ws timeout=" /etc/apache2/sites-available/nq-calls.conf && echo "  $OK Apache /ws: مهلة طويلة" || echo "  $BAD Apache /ws من غير مهلة — sudo nq-update"
 A "module show like opus" | grep -q codec_opus && { grep -qs NQ-OPUS /etc/asterisk/pjsip.endpoint_custom_post.conf && echo "  $OK Opus شغال للتحويلات" || echo "  $WARN Opus موجود بس مش مفعّل — sudo nq-doctor opus"; } || echo "  $WARN كودك Opus مش متثبّت (الصوت على النت الضعيف هيبقى أحسن بيه)"
-systemctl is-active --quiet coturn && echo "  $OK TURN (coturn) شغال" || echo "  $WARN TURN مش متثبّت — الموظفين ورا راوترات صعبة ممكن الصوت يقطع عندهم: sudo nq-turn install"
+systemctl is-active --quiet coturn && { echo "  $OK TURN (coturn) شغال"; ss -lnt | grep -q ':5349 ' && echo "  $OK TURN TLS (5349) شغال" || echo "  $WARN TURN TLS (5349) مش شغال — sudo nq-turn-cert ثم sudo systemctl restart coturn"; } || echo "  $WARN TURN مش متثبّت — الموظفين ورا راوترات صعبة ممكن الصوت يقطع عندهم: sudo nq-turn install"
 echo; echo "── 2) RTP"
 grep -s -E '^(rtpstart|rtpend|icesupport|stunaddr|strictrtp)' /etc/asterisk/rtp*.conf | sed 's/^/  /'
 echo "  (لازم UDP من rtpstart لـ rtpend مفتوح في Security Group بتاع AWS من أي مكان)"
@@ -806,6 +806,32 @@ NQCB
 chown asterisk:asterisk "$EC" 2>/dev/null
 asterisk -rx "dialplan reload" >/dev/null 2>&1 || true
 
+cat > /usr/local/bin/nq-turn-cert <<'NQTC'
+#!/bin/bash
+# بينسخ شهادة الـ HTTPS بتاعة Apache لـ coturn (عشان TURN TLS على 5349) — ولو اتغيّرت بيعمل restart لـ coturn
+set -u
+C=$(grep -hoP '^\s*SSLCertificateFile\s+\K\S+' /etc/apache2/sites-enabled/nq-calls.conf /etc/apache2/sites-enabled/*.conf 2>/dev/null | head -1)
+K=$(grep -hoP '^\s*SSLCertificateKeyFile\s+\K\S+' /etc/apache2/sites-enabled/nq-calls.conf /etc/apache2/sites-enabled/*.conf 2>/dev/null | head -1)
+[[ -n "$C" && -s "$C" ]] || { echo "✖ مش لاقي شهادة Apache"; exit 1; }
+[[ -n "$K" && -s "$K" ]] || K="$C"   # أحيانًا المفتاح جوه نفس الملف
+D=/etc/coturn/certs; G=$(getent group turnserver >/dev/null && echo turnserver || echo root)
+install -d -m 750 -o root -g "$G" "$D"
+new=$(cat "$C" "$K" | sha256sum | cut -c1-16); old=$(cat "$D/.sum" 2>/dev/null || true)
+install -m 644 -o root -g "$G" "$C" "$D/cert.pem"; install -m 640 -o root -g "$G" "$K" "$D/key.pem"; echo "$new" > "$D/.sum"
+[[ "$new" != "$old" ]] && systemctl is-active --quiet coturn && systemctl restart coturn
+echo "✔ شهادة TURN: $C"
+NQTC
+chmod 755 /usr/local/bin/nq-turn-cert
+printf '#!/bin/sh\n/usr/local/bin/nq-turn-cert >/dev/null 2>&1 || true\n' > /etc/cron.daily/nq-turn-cert; chmod 755 /etc/cron.daily/nq-turn-cert
+# لو TURN متثبّت قبل كده: نحدّث إعداده (الشهادة + السجل) من غير ما نغيّر السر
+if [[ -f /etc/turnserver.conf ]] && grep -q '^# NQ' /etc/turnserver.conf; then
+  /usr/local/bin/nq-turn-cert >/dev/null 2>&1 || true
+  sed -i '/^cert=/d;/^pkey=/d;/^log-file=/d;/^simple-log/d;/^syslog/d' /etc/turnserver.conf
+  [[ -s /etc/coturn/certs/cert.pem ]] && printf 'cert=/etc/coturn/certs/cert.pem\npkey=/etc/coturn/certs/key.pem\n' >> /etc/turnserver.conf
+  echo syslog >> /etc/turnserver.conf
+  systemctl restart coturn 2>/dev/null || true
+fi
+
 cat > /usr/local/bin/nq-turn <<'NQTURN'
 #!/bin/bash
 # سيرفر TURN (coturn) على نفس السيرفر — الصوت بيعدّي حتى لو الموظف ورا راوتر/شبكة شركة صعبة
@@ -821,7 +847,9 @@ install)
   SEC=$(grep -s '^NQ_TURN_SECRET=' "$ENV" | cut -d= -f2- || true); [[ -n "$SEC" ]] || SEC=$(openssl rand -hex 24)
   PUB=$(curl -s --max-time 5 http://169.254.169.254/latest/meta-data/public-ipv4 || true)
   PRIV=$(curl -s --max-time 5 http://169.254.169.254/latest/meta-data/local-ipv4 || hostname -I | awk '{print $1}')
-  CERT=/etc/letsencrypt/live/$HOST
+  # 4.54: الشهادة هي نفس اللي Apache شغال بيها (FreePBX بيحطها في /etc/asterisk/keys مش letsencrypt) —
+  # بنسخها لفولدر coturn بصلاحيات مستخدمه، وبتتحدّث لوحدها كل يوم لو FreePBX جدّد الشهادة
+  /usr/local/bin/nq-turn-cert >/dev/null 2>&1 || true
   cat > /etc/turnserver.conf <<EOF2
 # NQ — اتكتب من nq-turn (بيتكتب تاني مع كل install)
 listening-port=3478
@@ -839,23 +867,24 @@ denied-peer-ip=10.0.0.0-10.255.255.255
 denied-peer-ip=192.168.0.0-192.168.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
 allowed-peer-ip=${PRIV:-127.0.0.1}
-$( [[ -f $CERT/fullchain.pem ]] && printf 'cert=%s/fullchain.pem\npkey=%s/privkey.pem\n' "$CERT" "$CERT" )
-log-file=/var/log/turnserver.log
-simple-log
+$( [[ -s /etc/coturn/certs/cert.pem && -s /etc/coturn/certs/key.pem ]] && printf 'cert=/etc/coturn/certs/cert.pem\npkey=/etc/coturn/certs/key.pem\n' )
+syslog
 EOF2
-  [[ -f $CERT/privkey.pem ]] && chmod 755 /etc/letsencrypt/live /etc/letsencrypt/archive && chmod 644 /etc/letsencrypt/archive/$HOST/privkey*.pem || true
   sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn 2>/dev/null || true
   systemctl enable --now coturn >/dev/null 2>&1; systemctl restart coturn
   sed -i '/^NQ_TURN_SECRET=/d' "$ENV"; echo "NQ_TURN_SECRET=$SEC" >> "$ENV"; chmod 600 "$ENV"
   systemctl restart nq-calls
+  sleep 2
   echo "✔ TURN شغال على $HOST"
+  ss -lnt | grep -q ':5349 ' && echo "✔ TURN TLS (5349) شغال" || echo "⚠ TURN TLS (5349) مش شغال — الشهادة مش لاقيها: sudo nq-turn-cert ; sudo journalctl -u coturn -n 30"
   echo "⚠ افتح في Security Group بتاع AWS (Inbound، من أي مكان 0.0.0.0/0):"
   echo "   UDP 3478 · TCP 3478 · TCP 5349 · UDP 49160-49200"
   echo "   بعدها البرامج بتاخد إعدادات TURN لوحدها مع أول دخول.";;
 status)
   systemctl is-active --quiet coturn && echo "✔ coturn شغال" || echo "✖ coturn مش شغال — sudo nq-turn install"
   grep -qs '^NQ_TURN_SECRET=' "$ENV" && echo "✔ السر متظبط في $ENV" || echo "✖ مفيش سر — sudo nq-turn install"
-  ss -lnup 2>/dev/null | grep -q ':3478 ' && echo "✔ بيسمع على 3478/udp" || echo "✖ مش بيسمع على 3478";;
+  ss -lnup 2>/dev/null | grep -q ':3478 ' && echo "✔ بيسمع على 3478/udp" || echo "✖ مش بيسمع على 3478"
+  ss -lnt 2>/dev/null | grep -q ':5349 ' && echo "✔ بيسمع على 5349 (TLS)" || echo "⚠ مش بيسمع على 5349 (TLS) — sudo nq-turn install";;
 *) echo "الاستخدام: sudo nq-turn install|status";;
 esac
 NQTURN
