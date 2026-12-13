@@ -28,6 +28,7 @@ KINDS = {
     "start", "reg", "unreg", "reg_fail", "ws_down", "ws_up", "call", "call_bad", "ice_fail", "ice_drop",
     "js_err", "freeze", "net_on", "net_off", "mic_err", "report", "sleep", "wake",
     "render_gone", "unresponsive", "responsive", "gpu_gone", "load_fail", "main_err", "mem_high", "reload",
+    "ring_ui", "netcheck", "reconnect", "tense",
 }
 # اللي بيتعد «مشكلة» في الملخص
 PROBLEM = {"reg_fail", "ws_down", "call_bad", "ice_fail", "js_err", "freeze", "net_off", "mic_err",

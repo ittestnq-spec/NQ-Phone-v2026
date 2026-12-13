@@ -7,6 +7,7 @@ const R = (...p) => path.join(__dirname, ...p);
 if (KIND === "phone") {
   contextBridge.exposeInMainWorld("NQDesk", {
     ring: (num) => ipcRenderer.send("nq:ring", String(num || "")),
+    ringName: (name) => ipcRenderer.send("nq:ringName", String(name || "")),
     callState: (on) => ipcRenderer.send("nq:call", !!on),
     version: () => ipcRenderer.sendSync("nq:version"),
     clip: () => { try { return clipboard.readText(); } catch (e) { return ""; } },

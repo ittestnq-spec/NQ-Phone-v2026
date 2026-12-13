@@ -2980,7 +2980,7 @@ const NQPhone = {
 
     if (this.direction === "in") {
       $("inNum").textContent = this.peer; $("cName").innerHTML = ""; $("inCard").innerHTML = ""; $("cCard").innerHTML = ""; this.noteReset();
-      NQWho.show(this.peer, "inName").then(v => { if (v && v.name) { this.callName = v.name; $("cName").innerHTML = NQWho.html(v, this.ext); }
+      NQWho.show(this.peer, "inName").then(v => { if (v && v.name) { this.callName = v.name; $("cName").innerHTML = NQWho.html(v, this.ext); try { window.NQDesk && NQDesk.ringName && NQDesk.ringName(v.name); } catch (e) {} }
         const cc = NQWho.card(v, this.ext); $("inCard").innerHTML = cc; $("cCard").innerHTML = cc; });
       show("scrIncoming");
       if (window.Android) { Android.onIncoming(this.peer); try { Android.ringButtons && Android.ringButtons(true); } catch (e) {} } else if (!pushId) NQWeb.ring(this.peer);

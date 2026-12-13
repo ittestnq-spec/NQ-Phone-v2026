@@ -1,6 +1,6 @@
 // NQ Phone لويندوز — برنامج واحد: التليفون + لوحة التحكم في شباك واحد بقائمة جانبية.
 // التليفون شغّال طول الوقت في الخلفية (عشان المكالمات توصل) حتى وأنت بتتصفح الداشبورد.
-const { app, BrowserWindow, WebContentsView, Tray, Menu, shell, session, ipcMain, Notification, nativeImage, protocol, net, powerMonitor } = require("electron");
+const { app, BrowserWindow, WebContentsView, Tray, Menu, shell, session, ipcMain, Notification, nativeImage, protocol, net, powerMonitor, screen } = require("electron");
 const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
@@ -468,10 +468,88 @@ ipcMain.on("shell:dashLogout", async () => {
   try { await session.defaultSession.fetch(DASH_URL + "api/auth/logout", { method: "POST", credentials: "include" }); } catch (e) {}
   dashV && dashV.webContents.reload();
 });
-ipcMain.on("view:state", (e, st) => { if (st.kind === "phone") callActive = !!st.inCall; send("shell:state", st); });
+ipcMain.on("view:state", (e, st) => {
+  if (st.kind === "phone") {
+    callActive = !!st.inCall;
+    if (st.ringing) ringSeenOn = Date.now();
+    // الرنة خلصت (اترد عليها / اترفضت / المتصل قفل): النافذة الصغيرة تختفي
+    else if (ringNum && Date.now() - ringSince > 2500 && Date.now() - ringSeenOn > 1500) ringPopHide();
+  }
+  send("shell:state", st);
+});
+// حماية: النافذة الصغيرة متفضلش أكتر من دقيقتين لو أي حاجة فاتت
+setInterval(() => { if (ringNum && Date.now() - ringSeenOn > 120000) ringPopHide(); }, 5000);
 ipcMain.on("view:creds", (e, c) => { noAuto = false; setTimeout(() => dashLogin(c.user, c.pass), 1500); });
-ipcMain.on("nq:ring", () => { setSection("phone"); showWin(); if (win) { win.setAlwaysOnTop(true); win.flashFrame(true); setTimeout(() => win && win.setAlwaysOnTop(false), 3000); } });
-ipcMain.on("nq:call", (e, on) => { if (win) { win.flashFrame(false); tray && tray.setToolTip(on ? "NQ Phone — في مكالمة" : "NQ Phone — متصل بالسنترال"); } });
+/* ---------- 2.6.8: نافذة المكالمة الواردة (زي Teams) ----------
+   المشكلة (موظفة 2026-12-13): الرنة كانت شغالة في السماعة لكن شاشة الرد/الرفض ماظهرتش قدامها،
+   وبعدين جالها «مكالمة فائتة». شاشة الرد نفسها شغالة (اتجربت في Chrome حقيقي من كل الشاشات وكل المقاسات)
+   — المشكلة إن الشباك نفسه مابيطلعش قدّام: ويندوز بيمنع أي برنامج في الخلفية ياخد الـ focus
+   (Focus stealing prevention)، والشباك كان بيبقى always-on-top 3 ثواني بس.
+   الحل: نافذة صغيرة مستقلة فوق كل حاجة في ركن الشاشة (من غير ما تسرق الـ focus — فويندوز مايمنعهاش)
+   فيها الرقم والاسم وزرارين «رد» و«رفض»، بتفضل لحد ما المكالمة يترد عليها أو تخلص.
+   + الشباك الرئيسي بيفضل فوق طول ما بيرن (مش 3 ثواني)، + حدث تشخيص ring_ui بحالة الشباك وقت الرنة. */
+let ringPop = null, ringNum = "", ringSince = 0, ringSeenOn = 0, ringTop = false;
+function ringPopHtml(num, name) {
+  const e = (x) => String(x || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>
+  html,body{margin:0;height:100%;font-family:"Segoe UI",Tahoma,sans-serif;background:#0F2A44;color:#fff;overflow:hidden;user-select:none}
+  .w{display:flex;align-items:center;gap:12px;height:100%;padding:0 16px;box-sizing:border-box;border:2px solid #3FC1C4;border-radius:10px;-webkit-app-region:drag}
+  .i{width:46px;height:46px;border-radius:50%;background:#3FC1C4;display:grid;place-items:center;font-size:22px;animation:p 1s infinite}
+  @keyframes p{50%{transform:scale(1.12)}}
+  .t{flex:1;min-width:0}.t small{opacity:.75;font-size:12px}.t b{display:block;font-size:17px;direction:ltr;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .t span{display:block;font-size:13px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  button{-webkit-app-region:no-drag;border:0;border-radius:22px;height:40px;padding:0 14px;font:600 14px inherit;font-family:inherit;color:#fff;cursor:pointer}
+  .a{background:#1FA463}.r{background:#D93A3A}</style></head><body><div class="w"><div class="i">📞</div>
+  <div class="t"><small>مكالمة واردة — NQ Phone</small><b>${e(num)}</b><span>${e(name)}</span></div>
+  <button class="r" onclick="document.title='nq:decline'">رفض</button><button class="a" onclick="document.title='nq:answer'">رد</button></div></body></html>`;
+}
+function phoneJs(code) { const wc = phoneV && phoneV.webContents; if (wc && !wc.isDestroyed()) wc.executeJavaScript(`try{${code}}catch(e){}`).catch(() => {}); }
+function ringPopShow(num, name) {
+  ringNum = String(num || ""); ringSince = Date.now(); ringSeenOn = Date.now();
+  const html = "data:text/html;charset=utf-8," + encodeURIComponent(ringPopHtml(ringNum, name));
+  try {
+    if (!ringPop || ringPop.isDestroyed()) {
+      const wa = screen.getPrimaryDisplay().workArea, W = 380, H = 96;
+      ringPop = new BrowserWindow({ width: W, height: H, x: wa.x + wa.width - W - 16, y: wa.y + wa.height - H - 16, frame: false, resizable: false,
+        minimizable: false, maximizable: false, skipTaskbar: true, alwaysOnTop: true, show: false, focusable: true, backgroundColor: "#0F2A44",
+        webPreferences: { contextIsolation: true, sandbox: true, javascript: true } });
+      ringPop.setAlwaysOnTop(true, "screen-saver");
+      ringPop.webContents.on("page-title-updated", (ev, t) => {
+        ev.preventDefault();
+        if (t === "nq:answer") { setSection("phone"); showWin(); phoneJs("NQPhone.answer()"); ringPopHide(); }
+        else if (t === "nq:decline") { phoneJs("NQPhone.hangup()"); ringPopHide(); }
+      });
+      ringPop.webContents.on("will-navigate", (ev) => ev.preventDefault());
+      ringPop.on("closed", () => { ringPop = null; });
+    }
+    ringPop.loadURL(html).then(() => { try { ringPop && !ringPop.isDestroyed() && ringPop.showInactive(); } catch (e) {} }).catch(() => {});
+  } catch (e) { diag("main_err", "ring popup: " + (e && e.message)); }
+}
+function ringPopHide() {
+  ringNum = ""; ringSince = 0;
+  try { if (ringPop && !ringPop.isDestroyed()) ringPop.hide(); } catch (e) {}
+  if (ringTop && win && !win.isDestroyed()) { ringTop = false; try { win.setAlwaysOnTop(false); } catch (e) {} }
+}
+function winState() {
+  try { return { vis: win.isVisible() ? 1 : 0, min: win.isMinimized() ? 1 : 0, foc: win.isFocused() ? 1 : 0, sec: section, focus: focusMode ? 1 : 0 }; } catch (e) { return {}; }
+}
+ipcMain.on("nq:ring", (e, num) => {
+  const before = winState();
+  setSection("phone"); showWin();
+  if (win) { ringTop = true; win.setAlwaysOnTop(true, "floating"); try { win.moveTop(); } catch (x) {} win.flashFrame(true); }
+  ringPopShow(num, "");
+  // بعد ثانية: الشاشة ظهرت فعلاً جوه الصفحة؟ (عشان لو حصلت تاني نعرف السبب من السجل)
+  setTimeout(() => {
+    const wc = phoneV && phoneV.webContents; if (!wc || wc.isDestroyed()) return;
+    wc.executeJavaScript(`(function(){try{var i=document.getElementById('scrIncoming');var r=i.getBoundingClientRect();
+      return {on:i.classList.contains('on')?1:0,w:Math.round(r.width),h:Math.round(r.height),scr:(document.querySelector('.screen.on')||{}).id||'',
+      sess:(window.NQPhone&&NQPhone.session&&!NQPhone.session.isEnded())?1:0,hid:document.hidden?1:0}}catch(e){return {err:String(e).slice(0,80)}}})()`)
+      .then((d) => diag("ring_ui", String(num || ""), Object.assign({}, before, { after: winState() }, d || {}))).catch(() => {});
+  }, 1000);
+});
+// اسم العميل يوصل بعد البحث — بنحدّثه في النافذة الصغيرة
+ipcMain.on("nq:ringName", (e, name) => { if (ringPop && !ringPop.isDestroyed() && ringNum) ringPop.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(ringPopHtml(ringNum, String(name || "").slice(0, 60)))).catch(() => {}); });
+ipcMain.on("nq:call", (e, on) => { if (on) ringPopHide(); if (win) { win.flashFrame(false); tray && tray.setToolTip(on ? "NQ Phone — في مكالمة" : "NQ Phone — متصل بالسنترال"); } });
 ipcMain.on("nq:version", (e) => { e.returnValue = app.getVersion(); });
 ipcMain.on("nq:diag", (e, ev) => { if (ev && typeof ev === "object" && typeof ev.k === "string") writeLog({ t: String(ev.t || new Date().toISOString()).slice(0, 30), k: ev.k.slice(0, 20), m: String(ev.m || "").slice(0, 300), d: ev.d, from: "page" }); });
 
