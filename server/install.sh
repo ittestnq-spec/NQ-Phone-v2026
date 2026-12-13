@@ -31,7 +31,11 @@ apt-get install -y -qq python3-venv python3-pip apache2-utils >/dev/null
 
 echo "== app files"
 mkdir -p "$APP" "$CONF" "$DATA/analysis"
-cp -r "$SRC"/app.py "$SRC"/files_api.py "$SRC"/rubric.py "$SRC"/taxonomy.py "$SRC"/appointments.py "$SRC"/ownership.py "$SRC"/rep_portal.py "$SRC"/training.py "$SRC"/ops.py "$SRC"/targets.py "$SRC"/todo.py "$SRC"/remotedial.py "$SRC"/goals.py "$SRC"/opening.py "$SRC"/suspend.py "$SRC"/voip.py "$SRC"/diag.py "$SRC"/workcal.py "$SRC"/wa.py "$SRC"/eng.py "$SRC"/wainbox.py "$SRC"/analyzer.py "$SRC"/requirements.txt "$SRC"/static "$APP"/
+cp -r "$SRC"/*.py "$SRC"/requirements.txt "$SRC"/static "$APP"/
+# أي موديول جديد في server/ بيتنسخ تلقائياً (قبل كده القايمة كانت ثابتة بالاسم فـ plus.py ما وصلش والتطبيق وقع).
+# فحص: لو app.py بيستورد موديول محلي مش موجود في $APP، اوقف النشر بصوت عالي بدل ما نكتب DONE والسيرفر واقع.
+missing_mods=$((grep -oE '^(import|from) [a-z_][a-z0-9_]*' "$APP"/app.py || true) | awk '{print $2}' | sort -u | while read -r m; do [[ -f "$SRC/$m.py" ]] && [[ ! -f "$APP/$m.py" ]] && echo "$m"; done)
+if [[ -n "$missing_mods" ]]; then echo "!! موديولات ناقصة في $APP (بيستوردها app.py ومش منسوخة): $missing_mods" >&2; exit 1; fi
 [[ -f "$CONF/reps.json" ]] || cp "$SRC/reps.example.json" "$CONF/reps.json"
 VER="$(cat "$SRC/../VERSION" 2>/dev/null || echo "?")"
 echo "$VER" > "$APP/VERSION" 2>/dev/null || true
