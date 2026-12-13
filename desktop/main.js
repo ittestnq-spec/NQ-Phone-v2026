@@ -219,7 +219,7 @@ function mkView(url, kind) {
   wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
   if (kind === "phone") wc.on("did-finish-load", () => { phoneLoadedAt = Date.now(); setTimeout(diagToPage, 3000); setTimeout(stuckCallCheck, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
   hotkeys(wc);
-  wc.on("dom-ready", () => { applyThemeTo(v); applyDensityTo(v); applyZoom(); layout(); });
+  wc.on("dom-ready", () => { applyThemeTo(v); applyDensityTo(v); applyFontTo(v); applyZoom(); layout(); });
   wc.loadURL(url);
   win.contentView.addChildView(v);
   return v;
@@ -283,6 +283,19 @@ let density = "comfortable";
 function applyDensityTo(v) {
   if (!v || v.webContents.isDestroyed()) return;
   v.webContents.executeJavaScript(`(function(){try{document.documentElement.dataset.density='${density}'}catch(e){}})()`).catch(() => {});
+}
+/* 2.8.0: الخط — Readex Pro (الجديد) أو IBM Plex (القديم)، من قايمة «عرض» */
+let font = "readex";
+function applyFontTo(v) {
+  if (!v || v.webContents.isDestroyed()) return;
+  v.webContents.executeJavaScript(`(function(){try{document.documentElement.classList.toggle('nq-plex',${font === "plex"})}catch(e){}})()`).catch(() => {});
+}
+function setFont(f, save = true) {
+  if (f === "toggle") f = font === "plex" ? "readex" : "plex";
+  if (f !== "plex" && f !== "readex") return;
+  font = f; if (save) writeCfg({ font });
+  [phoneV, dashV].forEach(applyFontTo);
+  send("shell:font", font);
 }
 function setDensity(d, save = true) {
   if (d === "toggle") d = density === "compact" ? "comfortable" : "compact";
@@ -371,6 +384,7 @@ function createWin() {
   const cfg = readCfg(); theme = cfg.theme === "dark" ? "dark" : "light"; section = cfg.section === "dash" ? "dash" : "phone";
   if (typeof cfg.zoom === "number" && ZOOMS.includes(cfg.zoom)) zoom = cfg.zoom;
   if (cfg.density === "compact") density = "compact";
+  if (cfg.font === "plex") font = "plex";
   if (SIZES[cfg.size]) winSize = cfg.size;
   win = new BrowserWindow({
     width: 1180, height: 720, minWidth: MIN_W, minHeight: MIN_H, resizable: true, maximizable: true, fullscreenable: true, title: "NQ Phone",
@@ -387,7 +401,7 @@ function createWin() {
   phoneV = mkView(PHONE_URL, "phone"); dashV = mkView(DASH_URL, "dash");
   win.on("resize", layout); win.on("maximize", layout); win.on("unmaximize", layout);
   setWinSize(winSize, false); applyZoom(); setDensity(density, false);
-  win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); applyZoom(); setDensity(density, false); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); send("shell:size", winSize); send("shell:zoom", zoom); send("shell:density", density); });
+  win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); applyZoom(); setDensity(density, false); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); send("shell:size", winSize); send("shell:zoom", zoom); send("shell:density", density); send("shell:font", font); });
   win.on("close", (e) => {
     if (!quitting) {
       e.preventDefault(); win.hide();
@@ -463,6 +477,14 @@ ipcMain.on("shell:theme", (e, t) => setTheme(t));
 ipcMain.on("shell:size", (e, k) => setWinSize(k));
 ipcMain.on("shell:zoom", (e, z) => setZoom(z === "toggle" ? "in" : z));
 ipcMain.on("shell:density", (e, d) => setDensity(d));
+ipcMain.on("shell:font", (e, f) => setFont(f));
+/* 2.8.0: شريط المكالمة في التاسك بار — رد / رفض / كتم / إنهاء من أي شاشة */
+ipcMain.on("shell:call", (e, a) => {
+  if (a === "answer") { setSection("phone"); phoneJs("NQPhone.session&&NQPhone.answer()"); }
+  else if (a === "decline" || a === "hangup") phoneJs("NQPhone.session&&NQPhone.hangup()");
+  else if (a === "mute") phoneJs("NQPhone.session&&NQPhone.toggleMute()");
+  else if (a === "back") { setSection("phone"); showWin(); }
+});
 ipcMain.on("shell:nav", (e, o) => navTo(o.view, o.id));
 ipcMain.on("shell:focus", (e, on) => setFocusMode(!!on));
 /* تصغير القايمة أثناء المكالمة (من شريط المكالمة العائم جوه التليفون) — الشيل هو اللي بينفذ */

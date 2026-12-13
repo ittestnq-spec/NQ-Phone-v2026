@@ -177,3 +177,70 @@ body[data-density="compact"] .conn{padding:7px 10px}
   body.mini .sec{padding:8px 0 3px}
   .foot{padding:8px 10px}
 }
+
+/* ===================== 2.8.0: التاسك بار الجديد + خط Readex Pro =====================
+   من 11 حاجة لـ 4: العنوان، البحث (أو شريط المكالمة مكانه)، حالة الاتصال، قايمة «عرض».
+   رقم النسخة وزرار التحديث مابيظهروش غير لما يكون ليهم لازمة. */
+@font-face{font-family:'Readex Pro';font-weight:400;src:url(../assets/fonts/readex-pro-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Readex Pro';font-weight:500;src:url(../assets/fonts/readex-pro-arabic-500-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Readex Pro';font-weight:600;src:url(../assets/fonts/readex-pro-arabic-600-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Readex Pro';font-weight:700;src:url(../assets/fonts/readex-pro-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Readex Pro';font-weight:400;src:url(../assets/fonts/readex-pro-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Readex Pro';font-weight:500;src:url(../assets/fonts/readex-pro-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Readex Pro';font-weight:600;src:url(../assets/fonts/readex-pro-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Readex Pro';font-weight:700;src:url(../assets/fonts/readex-pro-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+body{font-family:'Readex Pro','IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;font-feature-settings:'tnum'}
+html.nq-plex body{font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif}
+:root{--pri:#0F7C7A;--soft:#E7F3F2}
+#top{gap:14px}
+.ttl h1{font-size:19px;font-weight:700}
+.chip.srch{width:auto;flex:0 1 460px;min-width:200px;height:40px;border-radius:12px;background:#F6F9F9;border-color:#DCE7E6}
+[data-theme=dark] .chip.srch{background:var(--bg);border-color:var(--ln)}
+.chip.srch[hidden]{display:none}
+.chip.reg{height:36px;border-radius:999px;font-size:13.5px;font-weight:500}
+/* قايمة «عرض» */
+.vw{position:relative;-webkit-app-region:no-drag}
+.vbtn{height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500}
+.vbtn:hover,.vbtn.on{background:var(--soft);border-color:var(--pri)}
+.vbtn svg{width:18px;height:18px}
+.vmenu{left:0;right:auto;top:48px;width:300px;padding:8px;display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.vmenu[hidden]{display:none}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px}
+.seg{display:flex;gap:3px;background:var(--bg);border-radius:9px;padding:3px}
+.seg button{padding:4px 10px;border-radius:7px;font-size:12.5px;color:var(--tx)}
+.seg button.on{background:var(--pri);color:#fff}
+.stp{display:flex;align-items:center;gap:8px}.stp b{min-width:44px;text-align:center;font-weight:600}
+.stp button{width:28px;height:28px;border-radius:8px;background:var(--bg);font-size:16px;font-weight:600;padding:0}
+.tg{width:38px;height:22px;border-radius:999px;background:#C9D6D5;position:relative;padding:0}
+.tg i{position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:right .15s}
+.tg[aria-checked=true]{background:var(--pri)}.tg[aria-checked=true] i{right:19px}
+.vsep{height:1px;background:var(--ln);margin:4px 0}
+.vitem{width:100%;text-align:right;padding:9px 8px;border-radius:8px;display:flex;align-items:center;justify-content:space-between}
+.vitem:hover{background:var(--soft)}
+.vver{padding:8px;color:var(--mu);font-size:12px;direction:ltr;text-align:right}
+/* شريط المكالمة */
+.callbar{flex:0 1 620px;min-width:320px;height:44px;border-radius:12px;background:#0B2E2D;color:#fff;display:flex;align-items:center;gap:10px;padding:0 6px 0 14px;-webkit-app-region:no-drag;white-space:nowrap;overflow:hidden}
+.callbar[hidden]{display:none}
+.callbar.ring{background:#0F7C7A}
+.callbar .cdot{width:9px;height:9px;border-radius:50%;background:#9FF0E1;flex-shrink:0;box-shadow:0 0 0 4px rgba(159,240,225,.22)}
+.callbar.ring .cdot{animation:pl 1s infinite}
+.callbar b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+#cbNum{font-size:13px;opacity:.85}#cbTime{font-size:14px;font-weight:600;color:#9FF0E1}
+.callbar .sp{flex:1}
+.cb{height:32px;padding:0 12px;border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;flex-shrink:0}
+.cb:hover{background:rgba(255,255,255,.24)}
+.cb[hidden]{display:none}
+.cb.red{background:#C62828}.cb.red:hover{background:#A61F1F}
+.cb.ans{background:#fff;color:#0A5654;font-weight:700;padding:0 18px}
+.cb.on{background:#E8A23A;color:#1C1300}
+.chip.upd[hidden]{display:none}
+@media (max-width:1100px){.chip.srch{flex:0 0 40px;min-width:40px}.vbtn span{display:none}.vbtn{padding:0 10px}.callbar{min-width:260px}#cbNum{display:none}}
+#top .callbar{flex-shrink:1}
+@media (max-width:1100px){#updChip.avail #updTxt,#updChip.busy #updTxt{display:inline}}
+/* 2.8.0: قواعد القوايم القديمة (.menu button عرضه 100%) ماتبوّظش عناصر قايمة «عرض» */
+.vmenu .seg button,.vmenu .stp button{width:auto;text-align:center}
+.vmenu .seg button{padding:4px 10px}.vmenu .stp button{width:28px;padding:0}
+.vmenu .tg{width:38px;padding:0;flex:none}
+.vmenu .vrow>span{white-space:nowrap}
+#helpBtn.vitem{font-size:inherit;font-weight:400}
+#updChip{height:36px;padding:0 12px;border-radius:999px}

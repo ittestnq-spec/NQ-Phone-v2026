@@ -22,14 +22,18 @@ function fontCss() {
   const f = (sub, w, range) => { try { const b = fs.readFileSync(R("assets", "fonts", `ibm-plex-sans-arabic-${sub}-${w}-normal.woff2`)).toString("base64");
     return `@font-face{font-family:'IBM Plex Sans Arabic';font-weight:${w};font-style:normal;font-display:swap;src:url(data:font/woff2;base64,${b}) format('woff2');unicode-range:${range}}`; } catch (e) { return ""; } };
   const AR = "U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F", LA = "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD";
-  return [400, 500, 600, 700].map(w => f("arabic", w, AR) + f("latin", w, LA)).join("\n");
+  const g = (sub, w, range) => { try { const b = fs.readFileSync(R("assets", "fonts", `readex-pro-${sub}-${w}-normal.woff2`)).toString("base64");
+    return `@font-face{font-family:'Readex Pro';font-weight:${w};font-style:normal;font-display:swap;src:url(data:font/woff2;base64,${b}) format('woff2');unicode-range:${range}}`; } catch (e) { return ""; } };
+  /* 2.8.0: الخط الجديد Readex Pro (عربي + إنجليزي، أرقام بعرض ثابت). IBM Plex بيفضل احتياطي، ومن قايمة «عرض» ← الخط ممكن ترجعله */
+  return [400, 500, 600, 700].map(w => f("arabic", w, AR) + f("latin", w, LA) + g("arabic", w, AR) + g("latin", w, LA)).join("\n")
+    + `\n:root{--nq-font:"Readex Pro","IBM Plex Sans Arabic"} html.nq-plex{--nq-font:"IBM Plex Sans Arabic"}`;
 }
 function themeCss() {
   try {
     const tokens = fs.readFileSync(R("theme", "tokens.css"), "utf8");
     let own = fs.readFileSync(R("theme", KIND === "phone" ? "phone.css" : "dashboard.css"), "utf8").replace(/@import[^;]+;/g, "");
     if (KIND === "phone") own += "\n" + fs.readFileSync(R("theme", "phone-desktop.css"), "utf8");
-    return fontCss() + "\n" + tokens + "\n" + own;
+    return (fontCss() + "\n" + tokens + "\n" + own).replace(/(["'])IBM Plex Sans Arabic\1(?=\s*,\s*["']?Segoe)/g, "var(--nq-font)");
   } catch (e) { return ""; }
 }
 function inject() {
@@ -57,7 +61,8 @@ function phoneState() {
   const inCall = liveFlag === "1" || (liveFlag !== "0" && (scr === "scrCall" || scr === "scrIncoming"));
   return { kind: "phone", screen: scr, reg: !!$("#regDot") && !$("#regDot").classList.contains("off"), ext: txt("#whoExt"), st: txt("#whoSt"), badges,
     waHidden: wa ? wa.hidden : true, inCall, ringing: scr === "scrIncoming", callNum: scr === "scrIncoming" ? txt("#inNum") : txt("#cNum"), callState: txt("#cState"),
-    waiting: !!(cw && cw.classList.contains("on")), waitNum: txt("#cwNum"), held: !!$("#heldChip.on") };
+    waiting: !!(cw && cw.classList.contains("on")), waitNum: txt("#cwNum"), held: !!$("#heldChip.on"),
+    muted: !!$("#cMute.on"), callName: ((($(scr === "scrIncoming" ? "#inName" : "#cName") || {}).innerText) || "").split("\n")[0].trim().slice(0, 40) };
 }
 function dashState() {
   const groups = []; const tabs = $(".tabs");

@@ -42,11 +42,20 @@ function render() {
   $('title').textContent = t; $('crumb').textContent = c;
   // حالة التليفون
   document.querySelector('#conn .dot').classList.toggle('off', !ph.reg); const _e = (ph.ext || '').trim(), _m = _e.match(/\d{2,}/); $('connExt').textContent = (_e && _e !== '—') ? (/^تحويلة|^كود/.test(_e) && _m ? 'تحويلة ' + _m[0] : _e) : 'غير مسجّل'; $('connSt').textContent = ph.st || (ph.reg ? 'متصل بالسنترال' : 'غير متصل');
-  try { const rc = $('regChip'); rc.classList.toggle('off', !ph.reg); $('regTxt').textContent = ph.reg ? 'متصل بالسنترال' : 'مش متصل بالسنترال'; } catch (e) {}
+  try { const rc = $('regChip'); rc.classList.toggle('off', !ph.reg); $('regTxt').textContent = ph.reg ? ('متصل' + (_m ? ' · ' + _m[0] : ' بالسنترال')) : 'مش متصل — بيحاول'; rc.title = ph.reg ? 'متصل بالسنترال' + (_m ? ' — تحويلة ' + _m[0] : '') : 'مش متصل بالسنترال — البرنامج بيحاول يتصل لوحده'; } catch (e) {}
   document.body.dataset.inCall = ph.inCall ? '1' : '0';
   applyCallMini();
-  const cc = $('callChip'); cc.hidden = !(ph.inCall && section !== 'phone'); cc.classList.toggle('ring', !!ph.ringing);
-  $('callTxt').textContent = ph.ringing ? 'مكالمة واردة ' + (ph.callNum || '') : 'في مكالمة ' + (ph.callNum || '') + ' ' + (/^\d\d:\d\d/.test(ph.callState) ? ph.callState : '');
+  /* 2.8.0: شريط المكالمة مكان البحث — بيظهر وقت الرنة أو المكالمة لو انت مش على شاشة المكالمة نفسها */
+  const onCallScr = section === 'phone' && (ph.screen === 'scrCall' || ph.screen === 'scrIncoming');
+  const showBar = !!(ph.inCall || ph.ringing) && !onCallScr && !document.body.classList.contains('focus');
+  const cb = $('callBar'); cb.hidden = !showBar; $('palBtn').hidden = showBar;
+  cb.classList.toggle('ring', !!ph.ringing);
+  $('cbName').textContent = ph.callName && ph.callName !== ph.callNum ? ph.callName : (ph.ringing ? 'مكالمة واردة' : 'في مكالمة');
+  $('cbNum').textContent = ph.callNum || '';
+  $('cbTime').textContent = ph.ringing ? 'بيرن…' : (/^\d\d:\d\d/.test(ph.callState || '') ? ph.callState.slice(0, 5) : (ph.held ? 'انتظار' : ''));
+  ['cbDecline', 'cbAnswer'].forEach(id => { $(id).hidden = !ph.ringing; });
+  ['cbMute', 'cbBack', 'cbHang'].forEach(id => { $(id).hidden = !!ph.ringing; });
+  $('cbMute').textContent = ph.muted ? 'المايك مقفول' : 'كتم'; $('cbMute').classList.toggle('on', !!ph.muted);
   const wc = $('waitChip'); wc.hidden = !ph.waiting; $('waitTxt').textContent = 'مكالمة تانية بترن: ' + (ph.waitNum || '');
   // الداشبورد
   const dv = section === 'dash' && !ds.locked; $('liveChip').hidden = !dv || !ds.live; $('liveTxt').textContent = 'مباشر · ' + (ds.live || '');
@@ -55,17 +64,24 @@ function render() {
   if (section === 'dash' || ph.screen) $('splash').style.display = 'none';
 }
 $('nav').addEventListener('click', e => { const b = e.target.closest('.item'); if (!b) return; section = b.dataset.v; nqShell.nav(b.dataset.v, b.dataset.id); render(); });
-$('callChip').onclick = () => { section = 'phone'; nqShell.nav('phone', 'scrDial'); render(); };
+[['cbAnswer', 'answer'], ['cbDecline', 'decline'], ['cbMute', 'mute'], ['cbHang', 'hangup'], ['cbBack', 'back']].forEach(([id, a]) => { $(id).onclick = e => { e.stopPropagation(); nqShell.callAct(a); if (a === 'answer' || a === 'back') { section = 'phone'; render(); } }; });
 $('waitChip').onclick = () => { section = 'phone'; nqShell.section('phone'); render(); };
 $('healthChip').onclick = () => nqShell.click('dash', '#hlPill');
-const SIZE_NAMES = { compact: 'مدمج 1024×640', small: 'صغير 1180×720', large: 'كبير 1440×880' };
-$('sizeBtn').onclick = () => nqShell.size('toggle');
-try { nqShell.onSize(k => { document.body.dataset.size = k; $('sizeBtn').title = 'حجم الشاشة: ' + (SIZE_NAMES[k] || k) + ' — دوس للتبديل'; }); } catch (e) {}
-$('zoomBtn').onclick = () => nqShell.zoom('toggle');
-try { nqShell.onZoom(z => { $('zoomTxt').textContent = Math.round(z * 100) + '%'; $('zoomBtn').title = 'زوم المحتوى: ' + Math.round(z * 100) + '% — دوس للتبديل (Ctrl + / Ctrl - / Ctrl 0)'; }); } catch (e) {}
+/* 2.8.0: قايمة «عرض» واحدة بدل 7 زراير في الشريط (الحجم، الزوم، الكثافة، الخط، الغامق، التركيز، الاختصارات، النسخة) */
+const segSet = (id, v) => { document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
+const vmClose = () => { $('viewMenu').hidden = true; $('viewBtn').classList.remove('on'); };
+$('viewBtn').onclick = e => { e.stopPropagation(); const m = $('viewMenu'); m.hidden = !m.hidden; $('viewBtn').classList.toggle('on', !m.hidden); $('usrMenu').hidden = true; };
+$('viewMenu').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') vmClose(); });
+$('segSize').onclick = e => { const b = e.target.closest('button'); if (b) nqShell.size(b.dataset.v); };
+$('segDen').onclick = e => { const b = e.target.closest('button'); if (b) nqShell.density(b.dataset.v); };
+$('segFont').onclick = e => { const b = e.target.closest('button'); if (b && nqShell.font) nqShell.font(b.dataset.v); };
+try { nqShell.onFont(f => { segSet('segFont', f); document.documentElement.classList.toggle('nq-plex', f === 'plex'); }); } catch (e) {}
+try { nqShell.onSize(k => { document.body.dataset.size = k; segSet('segSize', k); }); } catch (e) {}
+$('zIn').onclick = () => nqShell.zoom('in'); $('zOut').onclick = () => nqShell.zoom('out');
+try { nqShell.onZoom(z => { $('zoomTxt').textContent = Math.round(z * 100) + '%'; }); } catch (e) {}
 /* الشكل 1: كثافة العرض مريح / مدمج — زرار + Ctrl+Shift+D، وبتتحفظ مع كل تشغيل */
-$('densityBtn').onclick = () => nqShell.density('toggle');
-try { nqShell.onDensity(d => { document.body.dataset.density = d; $('densityTxt').textContent = d === 'compact' ? 'مدمج' : 'مريح'; $('densityBtn').title = 'كثافة العرض: ' + (d === 'compact' ? 'مدمج' : 'مريح') + ' — دوس للتبديل (Ctrl+Shift+D)'; }); } catch (e) {}
+try { nqShell.onDensity(d => { document.body.dataset.density = d; segSet('segDen', d); }); } catch (e) {}
 /* الشكل 1 (v2.6.1): القايمة تنكمش لأيقونات لوحدها تحت 1100 بكسل، وترجع لوحدها لما الشاشة تكبر.
    الانكماش اليدوي من زرار السهم بيتلغي التلقائي لحد ما الشاشة تتغيّر تاني. */
 let autoMini = false;
@@ -96,7 +112,7 @@ try { nqShell.onMiniSide(on => {
   else { if (ph.inCall) userHoldSide = true; autoMiniCall = false; if (document.body.classList.contains('mini')) { document.body.classList.remove('mini'); nqShell.layout({ side: 256, top: 64 }); } }
 }); } catch (e) {}
 /* الشكل 1 (v2.6.1): وضع التركيز — زرار الهيدر بيدخّل، والرجوع من زرار «رجوع» جوه التليفون نفسه */
-$('focusBtn').onclick = () => nqShell.focus(true);
+$('focusBtn').onclick = () => { vmClose(); nqShell.focus(true); };
 try { nqShell.onFocus(on => {
   document.body.classList.toggle('focus', !!on);
   if (on) nqShell.layout({ side: 0, top: 44 });
@@ -105,21 +121,21 @@ try { nqShell.onFocus(on => {
 /* الشكل 1 (v2.6.1): قائمة الاختصارات (؟) */
 function openHelp() { $('helpModal').hidden = false; }
 function closeHelp() { $('helpModal').hidden = true; }
-$('helpBtn').onclick = openHelp;
+$('helpBtn').onclick = () => { vmClose(); openHelp(); };
 $('helpClose').onclick = closeHelp;
 $('helpModal').addEventListener('mousedown', e => { if (e.target.id === 'helpModal') closeHelp(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('helpModal').hidden) closeHelp(); });
 window.addEventListener('resize', checkAutoMini);
 $('themeBtn').onclick = () => nqShell.theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 $('usrBtn').onclick = e => { e.stopPropagation(); $('usrMenu').hidden = !$('usrMenu').hidden; };
-document.addEventListener('click', () => { $('usrMenu').hidden = true; });
+document.addEventListener('click', () => { $('usrMenu').hidden = true; vmClose(); });
 $('dashOut').onclick = () => nqShell.dashLogout();
 $('collapse').onclick = () => { autoMini = false; document.body.classList.toggle('mini'); const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256 }); try { localStorage.setItem('nq_mini', mini ? '1' : '') } catch (e) {} };
 try { if (localStorage.getItem('nq_mini')) { document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 64 }); } else nqShell.layout({ side: 256, top: 64 }); } catch (e) { nqShell.layout({ side: 256, top: 64 }); }
 checkAutoMini();
 nqShell.onState(s => { if (s.kind === 'phone') ph = s; else { ds = s; dashSeen = true; } render(); });
 nqShell.onSection(s => { section = s; render(); });
-nqShell.onTheme(t => { document.documentElement.dataset.theme = t; });
+nqShell.onTheme(t => { document.documentElement.dataset.theme = t; $('themeBtn').setAttribute('aria-checked', t === 'dark' ? 'true' : 'false'); });
 render();
 
 /* ---------- بحث سريع Ctrl+K ---------- */
@@ -148,23 +164,26 @@ nqShell.onPalette(() => { $('pal').hidden ? palOpen() : palClose(); });
 $('palBtn').onclick = palOpen;
 
 // ---------- النسخة + التحديث ----------
-nqShell.onCfg && nqShell.onCfg(c => { if (c && c.version) $('verChip').textContent = 'v' + c.version; });
+nqShell.onCfg && nqShell.onCfg(c => { if (c && c.version) $('verChip').textContent = 'NQ Phone ' + c.version; });
 let _upd = null, _utm = 0;
 const UB = () => $('updChip'), UT = (t, ttl) => { $('updTxt').textContent = t; if (ttl !== undefined) UB().title = ttl; };
-const uIdle = () => { const b = UB(); b.classList.remove('busy', 'err', 'ok'); if (_upd) { b.classList.add('avail'); UT('تحديث متاح · v' + _upd.version, _upd.notes || 'دوس عشان تحدّث'); } else { b.classList.remove('avail'); UT('تحديث', 'دوس عشان يدوّر على تحديث ويحدّث البرنامج'); } };
-const uFlash = (t, cls, ms) => { const b = UB(); clearTimeout(_utm); b.classList.remove('busy', 'err', 'ok'); b.classList.add(cls); UT(t); _utm = setTimeout(uIdle, ms); };
+/* 2.8.0: زرار التحديث مابيظهرش غير لما يكون فيه تحديث جاهز أو شغل شغال (تنزيل/تثبيت/نتيجة فحص) */
+const uIdle = () => { const b = UB(); b.classList.remove('busy', 'err', 'ok'); if (_upd) { b.hidden = false; b.classList.add('avail'); UT('نسخة ' + _upd.version + ' جاهزة — حدّث', _upd.notes || 'دوس عشان تحدّث'); } else { b.classList.remove('avail'); b.hidden = true; } };
+const uFlash = (t, cls, ms) => { const b = UB(); b.hidden = false; clearTimeout(_utm); b.classList.remove('busy', 'err', 'ok'); b.classList.add(cls); UT(t); _utm = setTimeout(uIdle, ms); };
 nqShell.onUpdate && nqShell.onUpdate(u => { _upd = u; uIdle(); });
 nqShell.onUpdProg && nqShell.onUpdProg(p => {
   const b = UB();
   if (p.error) { uFlash('فشل — دوس تاني', 'err', 6000); b.title = p.error; }
-  else if (p.state === 'checking') { b.classList.add('busy'); UT('بيدوّر…'); }
+  else if (p.state === 'checking') { b.hidden = false; b.classList.add('busy'); UT('بيدوّر…'); }
   else if (p.state === 'uptodate') uFlash('أنت على آخر نسخة ✓', 'ok', 3500);
-  else if (p.done) { b.classList.add('busy'); UT('جاري التثبيت…'); }
-  else { b.classList.add('busy'); UT('جاري التنزيل ' + (p.pct || 0) + '%'); }
+  else if (p.done) { b.hidden = false; b.classList.add('busy'); UT('جاري التثبيت…'); }
+  else { b.hidden = false; b.classList.add('busy'); UT('جاري التنزيل ' + (p.pct || 0) + '%'); }
 });
 UB().onclick = () => {
   const b = UB(); if (b.classList.contains('busy')) return;
-  if (!$('callChip').hidden || document.body.dataset.inCall === '1') { uFlash('خلّص المكالمة الأول وبعدين حدّث', 'err', 3000); return; }
+  if (document.body.dataset.inCall === '1') { uFlash('خلّص المكالمة الأول وبعدين حدّث', 'err', 3000); return; }
   b.classList.add('busy'); clearTimeout(_utm);
   if (_upd) { UT('جاري التنزيل 0%'); nqShell.updateInstall(); } else nqShell.updateCheck(true);
 };
+
+$('updCheck').onclick = () => { vmClose(); if (document.body.dataset.inCall === '1') { uFlash('خلّص المكالمة الأول وبعدين حدّث', 'err', 3000); return; } UB().hidden = false; UB().classList.add('busy'); UT('بيدوّر…'); nqShell.updateCheck(true); };
