@@ -420,6 +420,7 @@ function createTray() {
     { label: "إعادة تحميل", click: () => { phoneV && phoneV.webContents.reload(); dashV && dashV.webContents.reload(); } },
     { type: "separator" },
     { label: "📣 بلّغ عن مشكلة", click: () => { setSection("phone"); showWin(); try { phoneV.webContents.executeJavaScript("try{NQDiag.openReport()}catch(e){}"); } catch (e) {} } },
+    { label: "⬇️ دوّر على تحديث", click: () => { showWin(); checkUpdate(true); } },
     { label: "🔄 إعادة تشغيل البرنامج", click: () => restartApp() },
     { label: "📂 فتح فولدر السجلات", click: () => { try { fs.mkdirSync(LOG_DIR(), { recursive: true }); } catch (e) {} shell.openPath(LOG_DIR()); } },
     { type: "separator" },

@@ -810,8 +810,8 @@ cat > /usr/local/bin/nq-turn-cert <<'NQTC'
 #!/bin/bash
 # بينسخ شهادة الـ HTTPS بتاعة Apache لـ coturn (عشان TURN TLS على 5349) — ولو اتغيّرت بيعمل restart لـ coturn
 set -u
-C=$(grep -hoP '^\s*SSLCertificateFile\s+\K\S+' /etc/apache2/sites-enabled/nq-calls.conf /etc/apache2/sites-enabled/*.conf 2>/dev/null | head -1)
-K=$(grep -hoP '^\s*SSLCertificateKeyFile\s+\K\S+' /etc/apache2/sites-enabled/nq-calls.conf /etc/apache2/sites-enabled/*.conf 2>/dev/null | head -1)
+C=$(grep -hoP '^\s*SSLCertificateFile\s+\K\S+' /etc/apache2/sites-enabled/nq-calls.conf /etc/apache2/sites-enabled/*.conf 2>/dev/null | head -1 || true)
+K=$(grep -hoP '^\s*SSLCertificateKeyFile\s+\K\S+' /etc/apache2/sites-enabled/nq-calls.conf /etc/apache2/sites-enabled/*.conf 2>/dev/null | head -1 || true)
 [[ -n "$C" && -s "$C" ]] || { echo "✖ مش لاقي شهادة Apache"; exit 1; }
 [[ -n "$K" && -s "$K" ]] || K="$C"   # أحيانًا المفتاح جوه نفس الملف
 D=/etc/coturn/certs; G=$(getent group turnserver >/dev/null && echo turnserver || echo root)
