@@ -17,7 +17,7 @@ def need(c, m):
 
 need("const NQPlus = {" in ph and "try { NQPlus.start(); } catch (e) {}" in ph, "NQPlus لازم يتعرّف ويبدأ في حماية try")
 need("try { NQPlus.wire(s); } catch (e) {}" in ph and "try { NQPlus.afterCall(s, info, ev); } catch (e) {}" in ph, "NQPlus متوصّل بالمكالمة ونهايتها في حماية try")
-need('fetch(CONFIG.api + "/ping' in ph and '"/turn"' in ph and '"/link"' in ph and '"/tense"' in ph, "مسارات السيرفر الجديدة")
+need('CONFIG.api + "/ping"' in ph and '"/turn"' in ph and '"/link"' in ph and '"/tense"' in ph, "مسارات السيرفر الجديدة")
 need("NO_WA" in ph[ph.find("  tenseStart(s) {"):ph.find("  tenseStop() {")], "كشف التوتر مايشتغلش على الأجهزة اللي WebAudio بتبوّظ فيها الصوت")
 need('globalShortcut.register("MediaPlayPause"' in main and "mediaKeys(!!(st.inCall || st.ringing))" in main, "زرار السماعة متسجّل بس وقت الرنة/المكالمة")
 need("setDevicePermissionHandler" in main and "HID_VENDORS" in main, "سماعات USB (HID) مسموح بيها لشركات السماعات بس")
@@ -66,6 +66,28 @@ if sync_playwright:
             need("<script" not in pg.evaluate("()=>NQPlus.erpHtml({ok:true,found:true,customer:{name:'<script>x'},sections:{}})"), "ملف العميل بيهرّب النصوص")
             pg.evaluate("NQPlus.coachShow({title:'ركّز',text:'اسأل',say:'إيه؟'})")
             need(pg.evaluate("getComputedStyle(document.getElementById('coachSheet')).display") == "flex" and pg.evaluate("getComputedStyle(document.getElementById('coachIn')).display") == "none", "شاشة المدرّب")
+            # 2.8.3: فحص النت مايلومش الموظف على بُعد السيرفر، ومايزنّش مع كل تحميل
+            NET = """async ([svMs, svOk, refMs, refOk]) => {
+              const real = window.fetch; CONFIG.api = CONFIG.api || 'https://x/calls-app';
+              window.fetch = (u, o) => { const sv = String(u).includes('/ping'); const ok = sv ? svOk : refOk; const ms = sv ? svMs : refMs;
+                return new Promise((res, rej) => setTimeout(() => ok ? res(new Response('')) : rej(new TypeError('Failed to fetch')), ms)); };
+              NQPlus.hide(); store.set('nq_netcheck_at', 0); NQPlus._svDownOnce = false;
+              const r = await NQPlus.netcheck(); window.fetch = real;
+              return [r && r.grade, document.getElementById('plusBar').classList.contains('on') ? document.getElementById('plusBar').innerText : ''];
+            }"""
+            g, bar = pg.evaluate(NET, [280, True, 30, True])
+            need(g == "ممتاز" and not bar, f"السيرفر بعيد (280ms) والنت سريع: مفيش رسالة للموظف — طلع {g!r} / {bar!r}")
+            g, bar = pg.evaluate(NET, [30, False, 30, True])
+            need(not bar, f"السيرفر مارادش مرة واحدة (ممكن restart): مايظهرش حاجة لسه — {bar!r}")
+            pg.evaluate("NQPlus._svDownOnce = true")
+            g, bar = pg.evaluate("""async () => { const real = window.fetch; window.fetch = (u) => String(u).includes('/ping') ? Promise.reject(new TypeError('x')) : Promise.resolve(new Response(''));
+              store.set('nq_netcheck_at', 0); const r = await NQPlus.netcheck(); window.fetch = real; return [r.grade, document.getElementById('plusBar').innerText]; }""")
+            need("السيرفر مش بيرد" in bar and "مش عندك" in bar, f"السيرفر مارادش مرتين: لازم يقول إن المشكلة عند السيرفر — {bar!r}")
+            g, bar = pg.evaluate(NET, [600, True, 600, True])
+            need("ضعيف" in bar, f"النت نفسه بطيء (حتى Google): لازم يقول للموظف — {bar!r}")
+            pg.evaluate("NQPlus.hide(); store.set('nq_netcheck_at', Date.now())")
+            r = pg.evaluate("async () => { let n = 0; const real = window.fetch; window.fetch = (...a) => { n++; return real(...a); }; await NQPlus.netcheck(); window.fetch = real; return n; }")
+            need(r == 0, f"الفحص التلقائي مايتكررش قبل 30 دقيقة (اتعمل {r} طلب)")
             need(not errs, f"أخطاء JS: {errs[:3]}")
             br.close()
 for b in bad:
