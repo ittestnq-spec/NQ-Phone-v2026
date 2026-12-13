@@ -75,7 +75,14 @@ tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
 need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
 _all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
 need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
-need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.5"') == 1, "النسخة لازم تبقى 2.6.5")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.6.6"') == 1, "النسخة لازم تبقى 2.6.6")
+# 2.6.6: ممنوع أي قاعدة CSS في الديسكتوب تفرض display على شاشة (#scrXxx) من غير .on — بتخلّيها ظاهرة دايمًا فوق الباقي
+import re as _re
+for _f in (R / "desktop/theme").glob("*.css"):
+    for _m in _re.finditer(r"#(scr[A-Za-z]+)\s*\{[^}]*display:\s*(?:flex|block|grid)", _f.read_text(encoding="utf-8")):
+        _ctx = _f.read_text(encoding="utf-8")[max(0, _m.start() - 40):_m.start()]
+        if _m.group(1) == "scrChats" and "nq-wa3" in _ctx: continue   # وضع الواتساب الجانبي — مقصود
+        need(False, f"{_f.name}: #{_m.group(1)} عليه display من غير .on — الشاشة هتفضل ظاهرة دايمًا")
 # ===== إصلاح 2.6.2: شاشة المكالمة تكمّل جوه الشباك (ديسكتوب بس) =====
 # زرار الإنهاء sticky في آخر الشاشة، والشريط العائم أنحف واللوحات تحته،
 # ولوحة العميل بتتقلص، والقايمة الجانبية بتسكرول جوه نفسها.

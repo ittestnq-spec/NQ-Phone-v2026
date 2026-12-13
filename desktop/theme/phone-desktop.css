@@ -145,7 +145,10 @@ body.nq-focus #scrDial .topbar { margin-top:48px !important; }
    الشاشة فمستحيل يختفي حتى لو الزوم 110% فتح سكرول، والشريط العائم أنحف
    واللوحات بتنزل تحته، ولوحة العميل بتسكرول جوه نفسها بس. مفيش تغيير في
    phone.html ولا في منطق المكالمات ولا في أماكن الأزرار. */
-html[data-nq][data-nq] body #scrCall { display:flex !important; flex-direction:column !important; height:100% !important; overflow-y:auto !important; overflow-x:hidden !important; box-sizing:border-box !important; }
+/* 2.6.6: الـ display هنا لازم يبقى على #scrCall.on بس. من 2.6.2 كان على #scrCall من غير .on، فشاشة المكالمة
+   كانت ظاهرة دايمًا فوق كل الشاشات — من أول ما البرنامج يفتح، ومهما الموظف يدوس «إنهاء» (show بيشيل .on بس).
+   ده كان سبب «الشاشة الزومبي» كله في 2.6.2–2.6.5 — مكانتش جلسة SIP معلّقة. */
+html[data-nq][data-nq] body #scrCall.on { display:flex !important; flex-direction:column !important; height:100% !important; overflow-y:auto !important; overflow-x:hidden !important; box-sizing:border-box !important; }
 html[data-nq][data-nq] body #scrCall > *:not(.spacer) { flex-shrink:1 !important; min-height:0 !important; }
 html[data-nq][data-nq] body #scrCall > .spacer { flex:1 1 0 !important; min-height:0 !important; }
 /* زرار الإنهاء: في آخر التدفق عادي، ومثبّت sticky على آخر الشاشة — لو المحتوى
