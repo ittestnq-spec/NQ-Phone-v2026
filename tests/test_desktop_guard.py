@@ -30,7 +30,7 @@ def main():
     js = "\n".join([
         cut("function pbxNumber(n) {", "\n}\n") + "\n}",
         "const NQPhoneProto = {" + cut("  outcome(ev, info, ringAt, userHang) {", "  /* ---- internal ---- */") + "};",
-        cut("const NQGuard = {", "if (IS_DESK) NQGuard.start();"),
+        cut("const NQGuard = {", "\nNQGuard.start();"),
     ])
     harness = r"""
 const out = {}; let IS_DESK = true; const sleep = ms => new Promise(r => setTimeout(r, ms));

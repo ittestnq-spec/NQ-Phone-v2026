@@ -147,7 +147,8 @@ cat > /etc/apache2/sites-available/nq-calls.conf <<EOF
   SSLProxyVerify none
   SSLProxyCheckPeerName off
   SSLProxyCheckPeerCN off
-  ProxyPass        /ws      wss://127.0.0.1:8089/ws
+  # timeout طويل: من غيره Apache بيقفل اتصال الموظف لو مفيش رسايل SIP لمدة Timeout (300ث) — وسط مكالمة مفيش رسايل خالص
+  ProxyPass        /ws      wss://127.0.0.1:8089/ws timeout=3600 keepalive=On
   ProxyPassReverse /ws      wss://127.0.0.1:8089/ws
 
   # التطبيق بيبعت ملخص المكالمة هنا (بيتحقق برقم التحويلة وباسوردها)
@@ -633,6 +634,69 @@ done
 [[ "$MODE" == on ]] && echo "✔ انتظار المكالمات اتفتح"
 CW
 chmod 755 /usr/local/bin/nq-callwaiting
+
+# فحص مسار المكالمة كله (السنترال + الشبكة + الـ WebSocket) — sudo nq-doctor  /  sudo nq-doctor fix
+cat > /usr/local/bin/nq-doctor <<'NQDOC'
+#!/bin/bash
+# sudo nq-doctor        → تقرير: كل إعداد بيأثر على قطع المكالمات + اللي حصل آخر 24 ساعة
+# sudo nq-doctor fix    → يطبّق التصليحات الآمنة (مهلة كتابة الـ WebSocket) — محتاج restart للسنترال بعد ساعات الشغل
+MODE="${1:-show}"; OK="✔"; BAD="✖"; WARN="⚠"
+A() { asterisk -rx "$1" 2>/dev/null; }
+U=$(sed -n "s/.*AMPDBUSER'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
+P=$(sed -n "s/.*AMPDBPASS'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
+SQL() { MYSQL_PWD="$P" mysql -N -u"$U" "$@" 2>/dev/null; }
+val() { sed -n "s/^ *$1 *: *//p" | head -1 | tr -d '\r'; }
+WST=$(A "pjsip show transports" | awk '/^ *Transport:/ && ($3=="ws"||$3=="wss"){print $2}')
+if [[ "$MODE" == fix ]]; then
+  F=/etc/asterisk/pjsip.transports_custom_post.conf
+  grep -qs "transports_custom_post" /etc/asterisk/pjsip.conf || { echo "$BAD pjsip.conf مش بيقرا $F — غيّر «Websocket Write Timeout» من FreePBX يدوي"; exit 1; }
+  touch "$F"; sed -i '/;; NQ-WS-BEGIN/,/;; NQ-WS-END/d' "$F"
+  { echo ";; NQ-WS-BEGIN  (nq-doctor: مهلة كتابة الـ WebSocket — الافتراضي 100ms بيقفل اتصال الموظف لو النت عنده بطيء لحظة → المكالمة بتقع)"
+    for t in $WST; do printf '[%s](+)\nwebsocket_write_timeout=5000\n' "$t"; done
+    echo ";; NQ-WS-END"; } >> "$F"
+  chown asterisk:asterisk "$F" 2>/dev/null
+  echo "$OK اتكتب في $F للـ transports: ${WST:-(مالقيتش ws/wss)}"
+  echo "$WARN لازم restart للسنترال عشان يتطبّق (بيقطع المكالمات الشغالة) — بعد ساعات الشغل:  sudo fwconsole restart"
+  exit 0
+fi
+echo "================ NQ Doctor — $(date '+%F %T') ================"
+echo "Asterisk: $(A 'core show version' | head -1 | cut -c1-60)"
+echo; echo "── 1) اتصال البرنامج بالسنترال (WebSocket)"
+for t in $WST; do D=$(A "pjsip show transport $t"); w=$(echo "$D" | val websocket_write_timeout)
+  if [[ -n "$w" && "$w" -ge 1000 ]]; then echo "  $OK $t: websocket_write_timeout=$w"; else echo "  $BAD $t: websocket_write_timeout=${w:-100} (لازم 5000 — شغّل: sudo nq-doctor fix)"; fi
+  em=$(echo "$D" | val external_media_address); es=$(echo "$D" | val external_signaling_address); ln=$(echo "$D" | sed -n 's/^ *local_net *: *//p' | tr '\n' ' ')
+  [[ -n "$em" ]] && echo "  $OK external_media_address=$em" || echo "  $WARN external_media_address فاضي (على AWS لازم IP السيرفر العام)"
+  [[ -n "$ln" ]] && echo "  $OK local_net=$ln" || echo "  $WARN local_net فاضي"
+done
+grep -qs "wss://127.0.0.1:8089/ws timeout=" /etc/apache2/sites-available/nq-calls.conf && echo "  $OK Apache /ws: مهلة طويلة" || echo "  $BAD Apache /ws من غير مهلة — sudo nq-update"
+echo; echo "── 2) RTP"
+grep -s -E '^(rtpstart|rtpend|icesupport|stunaddr|strictrtp)' /etc/asterisk/rtp*.conf | sed 's/^/  /'
+echo "  (لازم UDP من rtpstart لـ rtpend مفتوح في Security Group بتاع AWS من أي مكان)"
+echo; echo "── 3) التحويلات (عينة) والتراانكات"
+EPS=$(A "pjsip show endpoints" | awk '/^ Endpoint:/{print $2}' | cut -d/ -f1 | sort -u)
+EXT1=$(echo "$EPS" | grep -E '^[0-9]{2,6}$' | head -2); TRK=$(echo "$EPS" | grep -vE '^[0-9]{2,6}$|^dpma|^anonymous' | head -8)
+for e in $EXT1 $TRK; do D=$(A "pjsip show endpoint $e")
+  printf '  %-14s rtp_timeout=%s hold=%s timers=%s ice=%s avpf=%s mux=%s direct_media=%s rewrite_contact=%s rtp_symmetric=%s force_rport=%s dtmf=%s\n' "$e" \
+    "$(echo "$D" | val rtp_timeout)" "$(echo "$D" | val rtp_timeout_hold)" "$(echo "$D" | val timers)" "$(echo "$D" | val ice_support)" "$(echo "$D" | val use_avpf)" \
+    "$(echo "$D" | val rtcp_mux)" "$(echo "$D" | val direct_media)" "$(echo "$D" | val rewrite_contact)" "$(echo "$D" | val rtp_symmetric)" "$(echo "$D" | val force_rport)" "$(echo "$D" | val dtmf_mode)"
+done
+echo "  المطلوب: direct_media=false · rtp_symmetric/force_rport/rewrite_contact=true (للتحويلات والتراانكات اللي ورا NAT) · rtp_timeout 0 أو ≥60"
+echo "  حالة التراانكات (أجهزة الشرايح):"; A "pjsip show contacts" | awk '/Contact:/ && $2 !~ /^[0-9]+\//' | sed 's/^/   /' | head -12
+echo; echo "── 4) اللي حصل آخر 24 ساعة (/var/log/asterisk/full)"
+L=/var/log/asterisk/full; S=$(date -d '24 hours ago' '+%Y-%m-%d %H:%M')
+cnt() { awk -v s="[$S" '$0 >= s' "$L" 2>/dev/null | grep -ciE "$1"; }
+printf '  WebSocket اتقفل/اتقطع:          %s\n' "$(cnt 'websocket.*(clos|error|timeout|fail)|Unable to write to websocket')"
+printf '  مكالمات اتقفلت لعدم وجود صوت (RTP): %s\n' "$(cnt 'lack of RTP|RTP Timeout|rtp_timeout')"
+printf '  مشاكل ICE / DTLS:              %s\n' "$(cnt 'ICE.*(fail|timeout)|DTLS.*(fail|error)')"
+printf '  طلبات اتعادت ومحدش رد (Timer):  %s\n' "$(cnt 'Retransmission timeout|Timer B|408 Request Timeout')"
+echo; echo "── 5) المكالمات آخر 24 ساعة (CDR)"
+SQL asteriskcdrdb -e "SELECT disposition, COUNT(*), ROUND(AVG(billsec)), SUM(disposition='ANSWERED' AND billsec<10) FROM cdr WHERE calldate > NOW() - INTERVAL 1 DAY GROUP BY disposition" \
+  | awk 'BEGIN{print "  الحالة          العدد   متوسط المدة  اتردت وقفلت قبل 10ث"}{printf "  %-14s %6s %10ss %12s\n",$1,$2,$3,$4}'
+echo; echo "── 6) الحماية (fail2ban)"
+command -v fail2ban-client >/dev/null && fail2ban-client status 2>/dev/null | sed 's/^/  /' | tail -2 || echo "  مش متثبّت"
+echo; echo "لو فيه $BAD: شغّل sudo nq-doctor fix، وابعت التقرير ده كامل للدعم."
+NQDOC
+chmod 755 /usr/local/bin/nq-doctor
 
 # رنّة الآيفون والتطبيق مقفول: التحويلة بتعدّي على nq-ios-wake (push → يستنى التطبيق يصحى → يرن)
 cat > /usr/local/bin/nq-ios <<'NQIOS'

@@ -11,8 +11,8 @@ android {
         applicationId = "sa.nq.phone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 91
-        versionName = "7.0.19"
+        versionCode = 92
+        versionName = "7.0.20"
     }
     // مفتاح توقيع ثابت (من GitHub Secrets): من غيره كل بناء بيطلع بمفتاح مختلف،
     // والموبايل بيرفض يثبّت النسخة الجديدة فوق القديمة ("التطبيق لم يتم تثبيته")

@@ -2536,9 +2536,9 @@ const NQPhone = {
       connection_recovery_min_interval: 2, connection_recovery_max_interval: 30
     });
     this.ua = ua;
-    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; if (IS_DESK) NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} try { NQExt.onReady(); } catch (e) {} });
+    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} try { NQExt.onReady(); } catch (e) {} });
     ua.on("unregistered", () => { if (ua === this.ua) { ua._nqReg = 0; NQDiag.add("unreg"); this._reg(false); } });
-    ua.on("connected", () => { if (ua !== this.ua) return; if (ua._nqDown) { NQDiag.add("ws_up", "", { down: Date.now() - ua._nqDown }); ua._nqDown = 0; } });
+    ua.on("connected", () => { if (ua !== this.ua) return; if (ua._nqDown) { NQDiag.add("ws_up", "", { down: Date.now() - ua._nqDown }); ua._nqDown = 0; } try { NQCont.onConnected(); } catch (e) {} });
     ua.on("registrationFailed", e => { if (ua !== this.ua) return;
       ua._nqReg = 0; NQDiag.add("reg_fail", e.cause, { code: (e.response && e.response.status_code) || 0 });
       this._reg(false);
@@ -3006,6 +3006,7 @@ const NQPhone = {
     s.on("peerconnection", ev => this._audio(ev.peerconnection));
     if (s.connection) this._audio(s.connection);
     this._ringAt = 0;
+    NQCont.wire(s);
     if (IS_DESK) NQGuard.wire(s, this.direction);
     s.on("progress", () => { if (this.direction === "out") { $("cState").textContent = "بيرن…"; if (!this._ringAt) this._ringAt = Date.now(); } });
     s.on("accepted", () => {
@@ -4658,6 +4659,68 @@ NQSettings.apply(NQSettings.load());
   try { NQTone.render(); } catch (e) {}
   try { $("cwPref").checked = !!NQPrefs.get("callWaiting", false); } catch (e) {}
 })();
+/* ---------- NQCont: استمرار المكالمة لما النت يهتز (كل المنصات) ----------
+   1) النت عند الموظف وقع/اتغيّر وسط المكالمة (ICE disconnected/failed) → إعادة اتصال للصوت (ICE restart) بدل ما المكالمة تفضل ساكتة.
+   2) الاتصال بالسنترال (WebSocket) رجع وانت في مكالمة → نجدد المكالمة (re-INVITE) عشان السنترال يعرف الطريق الجديد:
+      من غيرها لما العميل يقفل، القفل مايوصلش ويفضل الموظف على شاشة مكالمة ميتة («زومبي»).
+   3) ما بنقطعش أي مكالمة: لو مفيش نتيجة بنسيبها والموظف يقرر. وكل حاجة بتتسجل في «صحة الأجهزة». */
+const NQCont = {
+  s: null, iv: null,
+  wire(s) {
+    s.on("confirmed", () => this._start(s));
+    const fin = () => { if (this.s === s) this._stop(); };
+    s.on("ended", fin); s.on("failed", fin);
+  },
+  _start(s) {
+    this._stop(); this.s = s; this.st = { dis: 0, rcv: -1, still: 0, tries: 0, last: 0, pend: false, warned: false };
+    this.iv = setInterval(() => { try { this._tick(); } catch (e) {} }, 2000);
+  },
+  _stop() { clearInterval(this.iv); this.iv = null; this.s = null; },
+  _ok(s) { return s && !s.isEnded() && s.isEstablished && s.isEstablished() && NQPhone.session === s && !NQPhone.conf; },
+  async _tick() {
+    const s = this.s; if (!s || s.isEnded()) return this._stop();
+    if (!this._ok(s)) return;
+    const pc = s.connection, st = this.st; if (!pc) return;
+    const hold = (() => { try { const h = s.isOnHold(); return h.local || h.remote; } catch (e) { return !!NQPhone.held; } })();
+    const ice = pc.iceConnectionState;
+    st.dis = (ice === "disconnected") ? st.dis + 1 : 0;
+    // صوت العميل واقف؟ (للتسجيل بس — ساعات البوابة بتسكت وقت الصمت)
+    try { const r = await pc.getStats(); let rcv = -1; r.forEach(x => { if (x.type === "inbound-rtp" && (x.kind === "audio" || x.mediaType === "audio")) rcv = x.packetsReceived || 0; });
+      if (rcv >= 0 && !hold) { st.still = rcv === st.rcv ? st.still + 1 : 0; st.rcv = rcv;
+        if (st.still === 5 && !st.warned) { st.warned = true; NQDiag.add("call_bad", "no inbound audio 10s", { num: NQPhone.peer || "", ice }); } } } catch (e) {}
+    if (ice === "failed" || st.dis >= 2) this.recover(s, "ice " + ice);
+  },
+  /* إعادة اتصال الصوت: ICE restart (re-INVITE) — مرة كل 12 ثانية، بحد أقصى 3 */
+  recover(s, why) {
+    const st = this.st; if (!st || !this._ok(s)) return;
+    const ua = NQPhone.ua;
+    if (!ua || !ua.isConnected()) { st.pend = why; return; }   // هنكمّل أول ما الاتصال بالسنترال يرجع
+    if (st.tries >= 3 || Date.now() - st.last < 12000) return;
+    st.tries++; st.last = Date.now(); st.pend = false;
+    if (st.tries === 1) toast("📶 الصوت اتقطع — بنرجّعه…");
+    const ok = this._reneg(s, true, why);
+    NQDiag.add("ice_drop", "restart " + (ok ? "sent" : "busy") + ": " + why, { num: NQPhone.peer || "", n: st.tries });
+  },
+  _reneg(s, iceRestart, why) {
+    try {
+      return s.renegotiate({ rtcOfferConstraints: iceRestart ? { iceRestart: true } : {} }, () => {
+        if (this.st) this.st.dis = 0;
+        NQDiag.add("ws_up", (iceRestart ? "ice restart ok: " : "dialog refreshed: ") + why, { num: NQPhone.peer || "" });
+        if (iceRestart) toast("✅ الصوت رجع");
+      });
+    } catch (e) { return false; }
+  },
+  /* الاتصال بالسنترال رجع */
+  onConnected() {
+    const s = this.s; if (!this._ok(s)) return;
+    const st = this.st, why = st.pend || "ws reconnect";
+    setTimeout(() => { if (!this._ok(s)) return;
+      if (st.pend) { st.last = 0; this.recover(s, why); }
+      else this._reneg(s, false, why);   // نجدد الطريق بس — من غير ما نلمس الصوت
+    }, 1200);
+  }
+};
+window.NQCont = NQCont;
 /* ---------- NQGuard: ثبات برنامج الويندوز (EXE بس — IS_DESK) ----------
    1) المكالمة الصادرة: نغمة رنين من البرنامج لما الشبكة/البوابة ماتبعتش رنين، عدّاد ثواني، صوت لما العميل يرد،
       وقفل لوحدها لو فضلت من غير رد (بدل ما تفضل «جاري الاتصال» لبكرا).
@@ -4784,8 +4847,9 @@ const NQGuard = {
   /* ---- الاتصال بالسنترال ---- */
   lastOk: 0, fails: 0, regAt: 0,
   onReg() { this.regAt = Date.now(); this.lastOk = Date.now(); this.fails = 0; },
+  // الفحص ده بيشتغل في كل المنصات: كمان بيحافظ على اتصال الـ WebSocket عايش (Apache والـ NAT بيقفلوا الاتصال الساكت)
   start() {
-    if (!IS_DESK || this._hv) return;
+    if (this._hv) return;
     this._hv = setInterval(() => this.health(), 25000);
     addEventListener("online", () => setTimeout(() => this.health(), 2000));
     document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - this.lastOk > 30000) this.health(); });
@@ -4809,7 +4873,7 @@ const NQGuard = {
     if (NQPhone.ext && NQPhone.pass) NQPhone.login(NQPhone.ext, NQPhone.pass);
   }
 };
-if (IS_DESK) NQGuard.start();
+NQGuard.start();
 window.NQGuard = NQGuard;
 window.NQPhone = NQPhone;
 window.NQDiag = NQDiag; try { NQDiag.init(); } catch (e) {}
