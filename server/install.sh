@@ -659,6 +659,19 @@ if [[ "$MODE" == fix ]]; then
   echo "$WARN لازم restart للسنترال عشان يتطبّق (بيقطع المكالمات الشغالة) — بعد ساعات الشغل:  sudo fwconsole restart"
   exit 0
 fi
+if [[ "$MODE" == opus ]]; then
+  # كودك Opus للتحويلات (الصوت على النت): بيستحمل فقد الباكتات أحسن من alaw/ulaw بكتير. الشرايح (Dinstar) بتفضل alaw.
+  A "module show like opus" | grep -q codec_opus || { echo "$BAD موديول codec_opus مش موجود في السنترال — من FreePBX: Admin ← Module Admin ← ابحث عن Opus وثبّته (أو: fwconsole ma downloadinstall codec_opus) وبعدين شغّل الأمر ده تاني"; exit 1; }
+  F=/etc/asterisk/pjsip.endpoint_custom_post.conf; touch "$F"; sed -i '/;; NQ-OPUS-BEGIN/,/;; NQ-OPUS-END/d' "$F"
+  EXTS=$(SQL asterisk -e "SELECT id FROM sip WHERE keyword='webrtc' AND data='yes'" | sort -u)
+  [[ -n "$EXTS" ]] || EXTS=$(A "pjsip show endpoints" | awk '/^ Endpoint:/{print $2}' | cut -d/ -f1 | grep -E '^[0-9]{2,6}$' | sort -u)
+  { echo ";; NQ-OPUS-BEGIN  (nq-doctor opus — Opus الأول للتحويلات، وalaw/ulaw احتياطي)"
+    for e in $EXTS; do printf '[%s](+)\ndisallow=all\nallow=opus,alaw,ulaw\n' "$e"; done
+    echo ";; NQ-OPUS-END"; } >> "$F"
+  chown asterisk:asterisk "$F" 2>/dev/null; A "pjsip reload" >/dev/null
+  echo "$OK Opus اتفعّل لـ $(echo $EXTS | wc -w) تحويلة (من غير restart). للرجوع: احذف البلوك NQ-OPUS من $F وبعدين: asterisk -rx 'pjsip reload'"
+  exit 0
+fi
 echo "================ NQ Doctor — $(date '+%F %T') ================"
 echo "Asterisk: $(A 'core show version' | head -1 | cut -c1-60)"
 echo; echo "── 1) اتصال البرنامج بالسنترال (WebSocket)"
@@ -669,6 +682,8 @@ for t in $WST; do D=$(A "pjsip show transport $t"); w=$(echo "$D" | val websocke
   [[ -n "$ln" ]] && echo "  $OK local_net=$ln" || echo "  $WARN local_net فاضي"
 done
 grep -qs "wss://127.0.0.1:8089/ws timeout=" /etc/apache2/sites-available/nq-calls.conf && echo "  $OK Apache /ws: مهلة طويلة" || echo "  $BAD Apache /ws من غير مهلة — sudo nq-update"
+A "module show like opus" | grep -q codec_opus && { grep -qs NQ-OPUS /etc/asterisk/pjsip.endpoint_custom_post.conf && echo "  $OK Opus شغال للتحويلات" || echo "  $WARN Opus موجود بس مش مفعّل — sudo nq-doctor opus"; } || echo "  $WARN كودك Opus مش متثبّت (الصوت على النت الضعيف هيبقى أحسن بيه)"
+systemctl is-active --quiet coturn && echo "  $OK TURN (coturn) شغال" || echo "  $WARN TURN مش متثبّت — الموظفين ورا راوترات صعبة ممكن الصوت يقطع عندهم: sudo nq-turn install"
 echo; echo "── 2) RTP"
 grep -s -E '^(rtpstart|rtpend|icesupport|stunaddr|strictrtp)' /etc/asterisk/rtp*.conf | sed 's/^/  /'
 echo "  (لازم UDP من rtpstart لـ rtpend مفتوح في Security Group بتاع AWS من أي مكان)"
@@ -738,6 +753,83 @@ asterisk -rx "dialplan reload" >/dev/null
 [[ "$MODE" == on ]] && echo "خلاص — افتح تطبيق الآيفون مرة وسجّل دخول على التحويلة، وبعدها يرن حتى لو مقفول"
 NQIOS
 chmod 755 /usr/local/bin/nq-ios
+
+echo "== طابور المكالمات الواردة: «كلّمني تاني» (nq-callback)"
+sed -i '/;; NQ-CB-BEGIN/,/;; NQ-CB-END/d' "$EC"
+cat >> "$EC" <<'NQCB'
+;; NQ-CB-BEGIN  (متضاف من لوحة NQ — بيتكتب تاني مع كل تحديث)
+;; اعمله Custom Destination في FreePBX: nq-callback,s,1 — وخليه «Fail Over Destination» للطابور.
+;; العميل اللي استنى ومحدش رد عليه بيتسجّل رقمه تلقائي كـ «طلب يتكلّم تاني» وبيظهر أول واحد في «الفائتة» والـ Power Dialer.
+;; التسجيلات الصوتية (اختياري): System Recordings ← nq-cb-ask («كل الموظفين مشغولين… اضغط 1 ونكلّمك») و nq-cb-ok («تمام، هنكلّمك»).
+[nq-callback]
+exten => s,1,Answer()
+ same => n,Set(DB(NQCB/${EPOCH})=${CALLERID(num)})
+ same => n,Background(custom/nq-cb-ask)
+ same => n,WaitExten(6)
+ same => n,Hangup()
+exten => 1,1,Playback(custom/nq-cb-ok)
+ same => n,Hangup()
+exten => i,1,Hangup()
+exten => t,1,Hangup()
+;; NQ-CB-END
+NQCB
+chown asterisk:asterisk "$EC" 2>/dev/null
+asterisk -rx "dialplan reload" >/dev/null 2>&1 || true
+
+cat > /usr/local/bin/nq-turn <<'NQTURN'
+#!/bin/bash
+# سيرفر TURN (coturn) على نفس السيرفر — الصوت بيعدّي حتى لو الموظف ورا راوتر/شبكة شركة صعبة
+# sudo nq-turn install   → يثبّت ويظبط ويشغّل
+# sudo nq-turn status    → حالته
+set -e
+CONF=/etc/nq-calls; ENV=$CONF/env
+HOST=$(grep -s '^NQ_HOST=' "$ENV" | tail -1 | cut -d= -f2- || true)
+[[ -n "$HOST" ]] || HOST="$(curl -s -m 3 http://169.254.169.254/latest/meta-data/public-ipv4 || hostname -I | cut -d' ' -f1).sslip.io"
+case "${1:-status}" in
+install)
+  apt-get install -y coturn >/dev/null
+  SEC=$(grep -s '^NQ_TURN_SECRET=' "$ENV" | cut -d= -f2- || true); [[ -n "$SEC" ]] || SEC=$(openssl rand -hex 24)
+  PUB=$(curl -s --max-time 5 http://169.254.169.254/latest/meta-data/public-ipv4 || true)
+  PRIV=$(curl -s --max-time 5 http://169.254.169.254/latest/meta-data/local-ipv4 || hostname -I | awk '{print $1}')
+  CERT=/etc/letsencrypt/live/$HOST
+  cat > /etc/turnserver.conf <<EOF2
+# NQ — اتكتب من nq-turn (بيتكتب تاني مع كل install)
+listening-port=3478
+tls-listening-port=5349
+min-port=49160
+max-port=49200
+fingerprint
+use-auth-secret
+static-auth-secret=$SEC
+realm=$HOST
+${PUB:+external-ip=$PUB${PRIV:+/$PRIV}}
+no-cli
+no-multicast-peers
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+allowed-peer-ip=${PRIV:-127.0.0.1}
+$( [[ -f $CERT/fullchain.pem ]] && printf 'cert=%s/fullchain.pem\npkey=%s/privkey.pem\n' "$CERT" "$CERT" )
+log-file=/var/log/turnserver.log
+simple-log
+EOF2
+  [[ -f $CERT/privkey.pem ]] && chmod 755 /etc/letsencrypt/live /etc/letsencrypt/archive && chmod 644 /etc/letsencrypt/archive/$HOST/privkey*.pem || true
+  sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn 2>/dev/null || true
+  systemctl enable --now coturn >/dev/null 2>&1; systemctl restart coturn
+  sed -i '/^NQ_TURN_SECRET=/d' "$ENV"; echo "NQ_TURN_SECRET=$SEC" >> "$ENV"; chmod 600 "$ENV"
+  systemctl restart nq-calls
+  echo "✔ TURN شغال على $HOST"
+  echo "⚠ افتح في Security Group بتاع AWS (Inbound، من أي مكان 0.0.0.0/0):"
+  echo "   UDP 3478 · TCP 3478 · TCP 5349 · UDP 49160-49200"
+  echo "   بعدها البرامج بتاخد إعدادات TURN لوحدها مع أول دخول.";;
+status)
+  systemctl is-active --quiet coturn && echo "✔ coturn شغال" || echo "✖ coturn مش شغال — sudo nq-turn install"
+  grep -qs '^NQ_TURN_SECRET=' "$ENV" && echo "✔ السر متظبط في $ENV" || echo "✖ مفيش سر — sudo nq-turn install"
+  ss -lnup 2>/dev/null | grep -q ':3478 ' && echo "✔ بيسمع على 3478/udp" || echo "✖ مش بيسمع على 3478";;
+*) echo "الاستخدام: sudo nq-turn install|status";;
+esac
+NQTURN
+chmod 755 /usr/local/bin/nq-turn
 
 echo "== check"
 # اللوحة محتاجة تسجيل دخول دلوقتي — بنتأكد إن السيرفر شغال من الصفحة الرئيسية (مش محمية)

@@ -87,7 +87,7 @@ async def remember_ip(request, call_next):
     finally:
         CLIENT_IP.reset(tok)
 HTPASSWD = Path(os.environ.get("NQ_CONF", "/etc/nq-calls")) / "htpasswd"
-LEADER_DENY = re.compile(r"^/api/(rubric|taxonomy|teams|logins|crm/settings|ownership/settings|ops/|wa\b|eng\b|goals/settings|goals/manual|workcal|wai/diag|wai/repair|wai/verify|ops/gw-events|reps/suspend)")
+LEADER_DENY = re.compile(r"^/api/(rubric|taxonomy|teams|logins|crm/settings|ownership/settings|ops/|wa\b|eng\b|goals/settings|goals/manual|workcal|wai/diag|wai/repair|wai/verify|ops/gw-events|reps/suspend|plus/)")
 
 
 def _teams_file() -> dict:
@@ -324,7 +324,7 @@ async def leader_scope(request, call_next):
     info = leader_info(user)
     if info:
         if info["role"] == "rep":   # المندوب: يقرا حاجته بس — من غير أي إعدادات أو تعديل
-            if (LEADER_DENY.match(path) or path.startswith(("/api/teams", "/api/logins", "/api/crm/settings", "/api/diag"))) or \
+            if (LEADER_DENY.match(path) or path.startswith(("/api/teams", "/api/logins", "/api/crm/settings", "/api/diag", "/api/netq"))) or \
                     (request.method != "GET" and path.startswith("/api/") and not path.startswith(REP_WRITE)):
                 return JSONResponse({"detail": "الصفحة دي للمدير بس"}, 403)
         elif LEADER_DENY.match(path) and (request.method != "GET" or path.startswith(("/api/logins", "/api/ops/smtp"))):
@@ -849,6 +849,10 @@ def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
             supNote=(SUP_NOTES.get(r["id"]) or {}).get("text", ""),
         ))
     out.sort(key=lambda c: c["time"], reverse=True)
+    try:   # 4.52: «رجّع المكالمة» بعد القطع = نفس المكالمة (مش مكالمتين)
+        out = PLUS.merge(out)
+    except Exception as e:  # noqa: BLE001
+        print("merge links:", e, flush=True)
     if SCOPE.get():
         out = [c for c in out if in_scope(c["ext"])]
     return out
@@ -1514,6 +1518,37 @@ app.include_router(VOIP.router)
 VOIP.CTX.update(dir=DATA_DIR, check_ext=lambda e, p: check_ext_password(e, p))
 TODO.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
                 names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
+
+
+# ------------------------------------------------------------------ 4.52: NQ Plus (جودة المكالمات، الإنتاجية، الإدارة، الذكاء)
+import plus as PLUS  # noqa: E402
+app.include_router(PLUS.router)
+
+
+def _todo_add(ext: str, day: str, text: str):
+    """مهمة في «مهامي» عند الموظف (من تحليل المكالمة) — بنفس شكل مهام التطبيق"""
+    with TODO.LOCK:
+        data = TODO._load(ext)
+        items = TODO.day_items(ext, data, day)
+        if any(x.get("text") == text for x in items):
+            return
+        items.append({"id": secrets.token_hex(4), "text": text[:300], "time": "", "done": False, "doneAt": None,
+                      "at": dt.datetime.now(dt.timezone.utc).isoformat(), "src": "ai"})
+        data[day] = items
+        TODO._save(ext, data)
+
+
+PLUS.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
+                names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])},
+                calls=lambda a, b: unscoped(OPS.calls_c, a, b), analysis_dir=ANALYSIS_DIR,
+                asterisk=OPS.asterisk, raise_alert=OPS.raise_alert, clear_alert=OPS.clear_alert, tg_send=OPS.tg_send,
+                mail_send=OPS.mail_send, mail_ready=OPS.mail_ready, emails=lambda: OPS.settings().get("emails") or [],
+                crm_get=APPT._get_json, crm_request=APPT.crm_request, crm_on=APPT.crm_configured, crm_full=APPT.crm_full,
+                followups=lambda e: unscoped(OPS.followups, e), callbacks=lambda: unscoped(OPS.callbacks),
+                todo_add=_todo_add, wa_send=lambda ph, ext, b: WAI.do_send(ph, ext, b),
+                diag_read=lambda days: DIAG._read(days))
+OPS.CTX.update(tense=PLUS.tense_of, cb_req=PLUS.cb_requested)
+PLUS.start()
 def _lookup_extra(number: str) -> dict:
     """بطاقة العميل: تارجت مفتوح + آخر ميعاد"""
     d, out = _digits(number), {}
@@ -1530,6 +1565,12 @@ def _lookup_extra(number: str) -> dict:
     if ap:
         a = sorted(ap, key=lambda a: a.get("created") or "")[-1]
         out["appt"] = {"date": a.get("date"), "time": a.get("time"), "status": a.get("status"), "by": a.get("repName", "")}
+    try:
+        b = PLUS.best_for(number)
+        if b:
+            out["best"] = b
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

@@ -331,6 +331,13 @@ function toggleTheme(){setTheme(document.documentElement.dataset.theme==='light'
   .ib-late { color:#d64541; font-weight:700; }
   .dlbar { position:fixed; left:12px; right:12px; bottom:84px; z-index:60; background:#0f182b; color:#fff; border-radius:16px; padding:12px 14px; box-shadow:0 10px 30px rgba(0,0,0,.35); display:none; }
   .dlbar.on { display:block; }
+  html body #plusBar { top:12px !important; bottom:auto !important; z-index:61; max-width:560px; margin:0 auto; } .dlbar.plusbar small { display:block; opacity:.75; margin-top:2px; }
+  .dlbar .row button { border:0; border-radius:10px; padding:8px 12px; font:inherit; cursor:pointer; } .dlbar .row .go { background:#1FA463; color:#fff; }
+  .plus-sheet { max-height:88vh; overflow:auto; } .plus-sheet .sec { margin:10px 0 4px; font-weight:700; }
+  .plus-sheet .ln { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid rgba(0,0,0,.08); font-size:13.5px; }
+  .plus-sheet .ln small { color:var(--muted); } .plus-sheet .bub { padding:8px 10px; border-radius:12px; margin:6px 0; max-width:85%; font-size:14px; }
+  .plus-sheet .bub.me { background:#E7F3F2; margin-left:auto; } .plus-sheet .bub.cu { background:#f1f1f4; margin-right:auto; }
+  .ccard .best { font-size:12.5px; }
   .dlbar .row { display:flex; gap:8px; margin-top:10px; }
   .dlbar .row button { flex:1; border:0; border-radius:10px; padding:9px 0; font:inherit; font-size:14px; cursor:pointer; background:#22324d; color:#fff; }
   .dlbar .row button.go { background:var(--pri,#19e6c1); color:#04201b; font-weight:700; }
@@ -1287,6 +1294,7 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
   <div class="v-conf" id="confBar" hidden><span id="confTxt"></span><button onclick="NQPhone.confDrop()">خرّج آخر واحد</button></div>
   <aside class="callside" id="callSide">
     <div class="ccard" id="cCard"></div>
+    <button class="v-pbtn" id="cErpBtn" type="button" onclick="NQPlus.erpOpen()" style="margin:6px 0">📂 ملف العميل من NQ ERP</button>
     <div class="cnote" id="cNote"><label for="cNoteIn">ملاحظة المكالمة <small>بتتحفظ لوحدها وتنزل في ملخص المكالمة</small></label><textarea id="cNoteIn" placeholder="اكتب اللي اتفقتوا عليه… بتتحفظ لوحدها" oninput="NQPhone.liveNote=this.value"></textarea><div class="v-chips"><button onclick="NQPhone.noteAdd(this.textContent)">مهتم</button><button onclick="NQPhone.noteAdd(this.textContent)">ابعت عرض سعر</button><button onclick="NQPhone.noteAdd(this.textContent)">متابعة بكرة</button></div></div>
   </aside>
   <div class="spacer"></div>
@@ -1418,7 +1426,7 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
   <h2>🎯 تارجت الاتصال</h2>
   <div class="v-head"><h1>التارجت</h1><button class="v-ib" onclick="NQTargets.addOpen()" aria-label="إضافة عملاء" title="إضافة عملاء (واحد أو ملف Excel)"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V8M6 14l6-6 6 6M4 4h16"/></svg></button></div>
   <div class="v-tbar"><label class="v-date"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/></svg><input id="tDate" type="date" class="ltr" onchange="NQTargets.render()" aria-label="اليوم"></label>
-    <button class="v-pbtn" id="dlStart" onclick="NQDialer.start()"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>اتصال متتالي</button></div>
+    <button class="v-pbtn" id="pdStart" onclick="NQPlus.dialerOpen()">⚡ فائتة ومتابعات</button><button class="v-pbtn" id="coachBtn" onclick="NQPlus.coachDaily(1)">💡 المدرّب</button><button class="v-pbtn" id="netBtn" onclick="NQPlus.netcheck(1)">📶 افحص النت</button><button class="v-pbtn" id="dlStart" onclick="NQDialer.start()"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>اتصال متتالي</button></div>
   <div class="v-pcard"><div class="r1"><span id="tProgLbl">المنجز النهارده</span><span id="tProgTxt">0 من 0</span></div>
     <div class="prog" id="tProg"><b style="width:0"></b></div><div class="v-pcnt" id="tProgCnt"></div></div>
   <div class="v-sub">العملاء</div>
@@ -1623,6 +1631,25 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
 </div>
 <div id="toast" class="toast"></div>
 <div class="dlbar" id="dlBar"></div>
+<div class="dlbar plusbar" id="plusBar"></div>
+<div class="sheet-bg" id="erpSheet" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="sheet plus-sheet"><h3>📂 ملف العميل من NQ ERP</h3><div class="n" id="erpNum"></div><div id="erpBody"></div></div>
+</div>
+<div class="sheet-bg" id="pdSheet" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="sheet plus-sheet"><h3>⚡ الاتصال المتتابع</h3>
+    <div class="n">الفائتة اللي طلبت تتكلّم + المتابعات المتأخرة + أي أرقام تلزقها — بيتصل بيهم ورا بعض، وبين كل مكالمة والتانية ثواني تكتب فيها الملخص</div>
+    <textarea id="pdPaste" rows="2" placeholder="الزق أرقام هنا (رقم في كل سطر) — اختياري" style="width:100%;box-sizing:border-box;border-radius:10px;padding:8px;font:inherit"></textarea>
+    <div id="pdList" style="max-height:46vh;overflow:auto;margin:10px 0"></div>
+    <div class="row" style="display:flex;gap:8px"><button class="opt" style="flex:1;justify-content:center" onclick="NQPlus.dialerLoad()">⟳ حدّث القايمة</button><button class="opt" style="flex:1;justify-content:center;background:var(--ok,#1FA463);color:#fff" onclick="NQPlus.dialerStart()">▶️ ابدأ</button></div>
+  </div>
+</div>
+<div class="sheet-bg" id="coachSheet" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="sheet plus-sheet"><h3>💡 المدرّب الذكي</h3><div id="coachTip"></div>
+    <div id="coachChat" style="max-height:40vh;overflow:auto;margin:10px 0"></div>
+    <div id="coachIn" style="display:none;gap:6px"><input id="coachMsg" placeholder="رد على العميل…" style="flex:1;border-radius:10px;padding:9px;font:inherit" onkeydown="if(event.key==='Enter')NQPlus.drillSend()"><button class="opt" onclick="NQPlus.drillSend()">إرسال</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="opt" id="coachGo" style="flex:1;justify-content:center" onclick="NQPlus.drillStart()">🎭 اتمرّن على اعتراض (3 دقايق)</button><button class="opt" id="coachEnd" hidden style="flex:1;justify-content:center" onclick="NQPlus.drillEnd()">🏁 خلّصت — قيّمني</button></div>
+  </div>
+</div>
 <audio id="remoteAudio" autoplay playsinline></audio><audio id="remoteRaw" autoplay playsinline muted></audio>
 
 <script src="jssip.min.js"></script>
@@ -2233,9 +2260,10 @@ const NQWho = {
   ago(t) { const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 60 ? `من ${m} دقيقة` : m < 1440 ? `من ${Math.round(m / 60)} ساعة` : m < 2880 ? "امبارح" : `من ${Math.round(m / 1440)} يوم`; },
   // بطاقة العميل في شاشة المكالمة: صاحبه، آخر مكالمة، آخر ملاحظة، التارجت والمواعيد
   card(v, me) {
-    if (!v || (!v.last && !v.note && !v.crm && !v.target && !v.appt && !v.book)) return "";
+    if (!v || (!v.last && !v.note && !v.crm && !v.target && !v.appt && !v.book && !v.best)) return "";
     const r = [];
     if (v.book && (v.book.company || v.book.note)) r.push(`<div><i>📇</i><span>${v.book.company ? "<b>" + esc(v.book.company) + "</b>" : ""}${v.book.company && v.book.note ? " — " : ""}${esc(v.book.note || "")}</span></div>`);
+    if (v.best && v.best.slot) r.push(`<div class="best"><i>🕒</i><span>أنسب وقت تكلّمه: <b>${esc(v.best.slot)}</b>${v.best.day ? " · يوم " + esc(v.best.day) : ""} <small>(${v.best.basis === "own" ? "بيرد فيه " + v.best.rate + "%" : "من كل العملاء"})</small></span></div>`);
     if (v.crm) r.push(`<div><i>🗂️</i><span>${v.crm.potential ? "عميل محتمل في الـ CRM" : "عميل في الـ CRM"}${v.crm.name && v.crm.name !== v.name ? ": " + esc(v.crm.name) : ""}</span></div>`);
     if (v.owner && v.owner.ext) r.push(`<div><i>🧑‍💼</i><span>${String(v.owner.ext) === String(me || "") ? "عميلك إنت" : "صاحبه: <b>" + esc(v.owner.name || v.owner.ext) + "</b>"}</span></div>`);
     if (v.missedInRow > 1) r.push(`<div class="warn"><i>⚠️</i><span>اتصل ${v.missedInRow} مرات ومحدش رد عليه</span></div>`);
@@ -3007,6 +3035,7 @@ const NQPhone = {
     if (s.connection) this._audio(s.connection);
     this._ringAt = 0;
     NQCont.wire(s);
+    try { NQPlus.wire(s); } catch (e) {}
     if (IS_DESK) NQGuard.wire(s, this.direction);
     s.on("progress", () => { if (this.direction === "out") { $("cState").textContent = "بيرن…"; if (!this._ringAt) this._ringAt = Date.now(); } });
     s.on("accepted", () => {
@@ -3033,6 +3062,7 @@ const NQPhone = {
         cause: ev && ev.cause, name: this.callName || ""
       };
       try { NQDiag.callEnd(s, info, ev); } catch (e) {}
+      try { NQPlus.afterCall(s, info, ev); } catch (e) {}
       this.callName = "";
       this.session = null; this.muted = false; this.speaker = false;
       if (window.Android) { Android.onCallStateChanged(false); Android.setSpeaker(false); } else NQWeb.stopRing(); iosCall(false);
@@ -3851,12 +3881,18 @@ const NQDialer = {
     if (!this.queue.length) { toast("مفيش عملاء لسه مااتكلموش في تارجت اليوم ده"); return; }
     this.active = true; this.next(true);
   },
-  cur() { const all = NQTargets.all(); while (this.queue.length) { const x = all.find(y => y.id === this.queue[0]); if (x && !x.done && x.number) return x; this.queue.shift(); } return null; },
+  startItems(items, wrap) {   // 4.52: قايمة جاهزة من السيرفر (فائتة + متابعات + طلبات اتصال + أرقام ملزوقة)
+    this.queue = items.filter(x => x && x.number).map(x => ({ ...x, customer: x.name || x.number, obj: 1 }));
+    if (!this.queue.length) { toast("القايمة فاضية"); return; }
+    this.wrap = Math.max(3, +wrap || 10); this.active = true; this.next(true);
+  },
+  cur() { if (this.queue.length && this.queue[0] && this.queue[0].obj) return this.queue[0];
+    const all = NQTargets.all(); while (this.queue.length) { const x = all.find(y => y.id === this.queue[0]); if (x && !x.done && x.number) return x; this.queue.shift(); } return null; },
   next(now) {
     clearInterval(this.t); const x = this.cur();
     if (!x) { this.stop(); toast("🎉 خلّصت كل التارجت"); return; }
     if (now) { this.queue.shift(); this.bar(""); NQTargets.render(); show("scrDial"); $("dialErr").textContent = ""; $("dialNum").textContent = x.number; window._pickedName = x.customer; NQPhone.call(x.number); return; }
-    this.sec = 6; this.paint(x);
+    this.sec = this.wrap || 6; this.paint(x);
     this.t = setInterval(() => { if (--this.sec <= 0) { clearInterval(this.t); this.next(true); } else this.paint(x); }, 1000);
   },
   paint(x) {
@@ -3866,7 +3902,7 @@ const NQDialer = {
   pause() { clearInterval(this.t); const x = this.cur(); if (!x) return this.stop();
     this.bar(`<b>⏸ الاتصال المتتالي واقف</b> — الجاي: ${esc(x.customer)}<div class="row"><button class="go" onclick="NQDialer.next(true)">▶️ كمّل</button><button onclick="NQDialer.stop()">✕ خلّص</button></div>`); },
   after() { if (!this.active || NQPhone.session) return; setTimeout(() => { if (this.active && !NQPhone.session && !$("scrNote").classList.contains("on")) this.next(); }, 400); },
-  stop() { clearInterval(this.t); this.active = false; this.queue = []; this.bar(""); },
+  stop() { clearInterval(this.t); this.active = false; this.queue = []; this.wrap = 0; this.bar(""); },
   bar(h) { $("dlBar").innerHTML = h; $("dlBar").classList.toggle("on", !!h); }
 };
 
@@ -4664,6 +4700,271 @@ NQSettings.apply(NQSettings.load());
    2) الاتصال بالسنترال (WebSocket) رجع وانت في مكالمة → نجدد المكالمة (re-INVITE) عشان السنترال يعرف الطريق الجديد:
       من غيرها لما العميل يقفل، القفل مايوصلش ويفضل الموظف على شاشة مكالمة ميتة («زومبي»).
    3) ما بنقطعش أي مكالمة: لو مفيش نتيجة بنسيبها والموظف يقرر. وكل حاجة بتتسجل في «صحة الأجهزة». */
+/* ===================== 4.52 NQ Plus — جودة المكالمات، الإنتاجية، المدرّب =====================
+   كل حاجة هنا آمنة: لو السيرفر قديم أو الميزة مش متظبطة، بتسكت من غير ما تأثر على المكالمات. */
+const NQPlus = {
+  _bk: "", _bt: null, dev: [],
+  async api(path, body, ms) {
+    const c = NQOwner.creds(); if (!c) throw new Error("ادخل بحسابك الأول");
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 8000);
+    try {
+      const r = await fetch(CONFIG.api + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...c, ...(body || {}) }), signal: ctl.signal });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.detail || (r.status === 404 ? "السيرفر محتاج تحديث (sudo nq-update)" : "HTTP " + r.status));
+      return j;
+    } finally { clearTimeout(tm); }
+  },
+  /* شريط فوق: رسالة واحدة في نفس الوقت (رجّع المكالمة أهم من واتساب أهم من النت) */
+  bar(kind, html, ms) {
+    const pr = { redial: 3, wa: 2, net: 1 }, b = $("plusBar"); if (!b) return;
+    if (this._bk && this._bk !== kind && (pr[this._bk] || 0) > (pr[kind] || 0) && b.classList.contains("on")) return;
+    this._bk = kind; b.innerHTML = html; b.classList.add("on");
+    clearTimeout(this._bt); if (ms) this._bt = setTimeout(() => this.hide(kind), ms);
+  },
+  hide(kind) { const b = $("plusBar"); if (!b || (kind && this._bk !== kind)) return; b.classList.remove("on"); b.innerHTML = ""; this._bk = ""; },
+
+  /* ---- 1) TURN: إعدادات الصوت من السيرفر (بيعدّي من أي راوتر/شبكة شركة) ---- */
+  async turn() {
+    try {
+      const j = await this.api("/turn", {});
+      if (j && Array.isArray(j.iceServers) && j.iceServers.length) { CONFIG.iceServers = j.iceServers; store.set("nq_ice", { exp: j.exp || 0, v: j.iceServers, turn: !!j.turn }); }
+    } catch (e) {}
+  },
+  iceCached() { const c = store.get("nq_ice", null); if (c && c.v && (!c.exp || c.exp * 1000 > Date.now() + 600000)) CONFIG.iceServers = c.v; },
+
+  /* ---- 2) Opus: تصحيح الأخطاء (FEC) جوه الصوت — لو النت فقد باكتات العميل مايحسش ---- */
+  opusFec(sdp) {
+    const m = /a=rtpmap:(\d+) opus\/48000[^\r\n]*/i.exec(sdp); if (!m) return sdp;
+    const pt = m[1], add = ["useinbandfec=1", "usedtx=0", "maxaveragebitrate=32000"], re = new RegExp("a=fmtp:" + pt + " ([^\\r\\n]*)");
+    if (re.test(sdp)) return sdp.replace(re, (all, p) => "a=fmtp:" + pt + " " + p.split(";").map(x => x.trim()).filter(x => x && !/^(useinbandfec|usedtx|maxaveragebitrate)=/.test(x)).concat(add).join(";"));
+    return sdp.replace(m[0], m[0] + "\r\na=fmtp:" + pt + " " + add.join(";"));
+  },
+  wire(s) {
+    s.on("sdp", e => { try { if (e.originator === "local" && e.sdp) e.sdp = NQPlus.opusFec(e.sdp); } catch (x) {} });
+    s.on("confirmed", () => { this.leds({ ring: 0, off: 1 }); setTimeout(() => this.tenseStart(s), 1500); });
+    if (s.direction === "incoming") this.leds({ ring: 1 });
+  },
+
+  /* ---- 3) فحص النت أول ما البرنامج يفتح ---- */
+  async netcheck(manual) {
+    if (!CONFIG.api) return;
+    if (!navigator.onLine) { this.bar("net", "<b>📵 مفيش نت على الجهاز</b><small>المكالمات مش هتوصل لحد ما النت يرجع</small>", 20000); return; }
+    const rt = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = performance.now();
+      try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 4000);
+        await fetch(CONFIG.api + "/ping?_=" + Date.now(), { cache: "no-store", signal: ctl.signal }); clearTimeout(tm); if (i) rt.push(performance.now() - t0); } catch (e) {}
+    }
+    const kinds = new Set();
+    try {
+      const pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers }); pc.createDataChannel("t");
+      pc.onicecandidate = e => { const m = e.candidate && / typ (\w+)/.exec(e.candidate.candidate); if (m) kinds.add(m[1]); };
+      await pc.setLocalDescription(await pc.createOffer());
+      await new Promise(r => { const t = setTimeout(r, 4000); pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); r(); } }; });
+      pc.close();
+    } catch (e) {}
+    const sr = rt.slice().sort((a, b) => a - b), med = sr.length ? sr[sr.length >> 1] : 0, jit = sr.length ? sr[sr.length - 1] - sr[0] : 0, lost = 4 - rt.length;
+    const udp = kinds.has("srflx") || kinds.has("relay");
+    let grade = !rt.length ? "وحش" : (lost === 0 && med < 150 && jit < 80) ? "ممتاز" : (lost <= 1 && med < 300 && jit < 200) ? "كويس" : "ضعيف";
+    if (grade === "ممتاز" && !udp) grade = "كويس";
+    const tip = !rt.length ? "مش قادر يوصل للسيرفر خالص" : lost > 1 ? "النت بيفصل — جرّب كابل أو راوتر تاني" : med >= 300 ? "النت بطيء — قفل أي تحميل أو فيديو شغال" : jit >= 200 ? "النت متذبذب — حد بيستهلك النت على نفس الشبكة" : !udp ? "الشبكة دي قافلة UDP — الصوت ممكن يقطع (الأدمن يشغّل TURN)" : "";
+    try { NQDiag.add("netcheck", grade, { grade, rtt: Math.round(med), jit: Math.round(jit), lost, udp: udp ? 1 : 0, relay: kinds.has("relay") ? 1 : 0, manual: manual ? 1 : 0 }); } catch (e) {}
+    this.net = { grade, med: Math.round(med), at: Date.now() };
+    if (grade === "ممتاز" || grade === "كويس") { if (manual || tip) toast(`📶 النت ${grade} (${Math.round(med)}ms)${tip ? " — " + tip : ""}`); this.hide("net"); }
+    else this.bar("net", `<b>📶 النت ${grade}${rt.length ? ` — ${Math.round(med)}ms` : ""}</b><small>${esc(tip)}</small><div class="row"><button onclick="NQPlus.netcheck(1)">⟳ افحص تاني</button><button onclick="NQPlus.hide()">✕</button></div>`, 30000);
+    return this.net;
+  },
+
+  /* ---- 4) بعد المكالمة: رجّع المكالمة لو اتقطعت من النت / واتساب بضغطة ---- */
+  afterCall(s, info, ev) {
+    this.tenseStop(); this.leds({ ring: 0, off: 0 });
+    if (!info || !info.number || info.number.length < 6) return;
+    const cause = String(info.cause || ""), ua = NQPhone.ua;
+    const net = info.answered && info.duration >= 3 && !NQPhone._userHang && (/Connection Error|RTP Timeout|WebRTC Error|Request Timeout|Dialog Error|Internal Error/i.test(cause)
+      || (ua && ua._nqDown && Date.now() - ua._nqDown < 20000) || (s && s.connection && /failed|disconnected/.test(s.connection.iceConnectionState || "")));
+    if (net) {
+      this._rd = info;
+      this.bar("redial", `<b>📶 المكالمة مع ${esc(info.name || info.number)} اتقطعت من النت</b><small>رجّعها دلوقتي — هتتسجّل مكالمة واحدة في التقارير</small><div class="row"><button class="go" onclick="NQPlus.redial()">🔁 رجّع المكالمة</button><button onclick="NQPlus.hide()">✕</button></div>`, 120000);
+    } else if (info.answered && info.duration >= 15 && !NQDialer.active) this.waQuick(info);
+  },
+  async redial() {
+    const i = this._rd; if (!i) return; this._rd = null; this.hide();
+    try { await this.api("/link", { number: i.number, why: "drop" }, 4000); } catch (e) {}
+    try { NQDiag.add("reconnect", "", { num: i.number }); } catch (e) {}
+    show("scrDial"); $("dialErr").textContent = ""; $("dialNum").textContent = i.number; window._pickedName = i.name || ""; NQPhone.call(i.number);
+  },
+  waQuick(info) {
+    const items = ((NQWA.data && NQWA.data.items) || []).slice(0, 3); if (!items.length) return;
+    this._wa = info;
+    this.bar("wa", `<b>💬 ابعت لـ ${esc(info.name || info.number)} على واتساب بضغطة</b><div class="row" style="flex-wrap:wrap">${items.map((t, i) => `<button class="go" onclick="NQPlus.waSend(${i})">${esc(t.title)}</button>`).join("")}<button onclick="NQPlus.hide()">✕</button></div>`, 45000);
+  },
+  waSend(i) {
+    const x = this._wa; if (!x) return; this.hide();
+    if (typeof NQChat !== "undefined" && NQChat.ready) { NQChat.open(x.number, x.name || ""); return; }
+    NQWA.num = x.number; NQWA.cust = x.name || ""; NQWA.send(i);
+  },
+
+  /* ---- 5) ملف العميل من NQ ERP ---- */
+  async erpOpen(num) {
+    num = num || NQPhone.peer; if (!num) { toast("مفيش رقم"); return; }
+    $("erpNum").textContent = num; $("erpBody").innerHTML = "⏳ بنجيب ملف العميل من NQ ERP…"; $("erpSheet").classList.add("on");
+    try { $("erpBody").innerHTML = this.erpHtml(await this.api("/erp-file", { number: num }, 15000)); }
+    catch (e) { $("erpBody").textContent = "مقدرناش نجيب الملف: " + e.message; }
+  },
+  erpHtml(j) {
+    if (!j.ok) return esc(j.msg || "الربط مش متظبط");
+    if (!j.found) return "الرقم ده مش متسجّل في NQ ERP (لا عميل ولا عميل محتمل)";
+    const c = j.customer || {}, L = { invoices: "🧾 آخر الفواتير", contracts: "📄 العقود", complaints: "⚠️ الشكاوى", visits: "📅 آخر الزيارات" };
+    let h = `<div class="sec">🏢 ${esc(c.name || "")}${c.company && c.company !== c.name ? " — " + esc(c.company) : ""}</div><div class="ln"><span>${c.potential ? "عميل محتمل" : "عميل"}${c.rep ? " · المندوب: " + esc(c.rep) : ""}</span><small>${esc(c.created || "")}</small></div>`;
+    for (const k of Object.keys(L)) {
+      const rows = (j.sections || {})[k];
+      if (!rows) { if ((j.errors || {})[k]) h += `<div class="sec">${L[k]}</div><div class="ln"><small>مش متاح في النسخة دي من NQ ERP</small></div>`; continue; }
+      h += `<div class="sec">${L[k]}</div>` + (rows.length ? rows.map(r => `<div class="ln"><span>${esc(r.no)}${r.status ? " · " + esc(r.status) : ""}</span><small>${esc(r.date)}${r.amount ? " · " + esc(r.amount) : ""}</small></div>`).join("") : `<div class="ln"><small>مفيش</small></div>`);
+    }
+    return h;
+  },
+
+  /* ---- 6) الاتصال المتتابع (Power Dialer) ---- */
+  async dialerOpen() { $("pdSheet").classList.add("on"); this.dialerLoad(); },
+  async dialerLoad() {
+    const extra = ($("pdPaste").value || "").split(/[\n,;]+/).map(x => x.replace(/[^\d+]/g, "")).filter(x => x.length >= 7);
+    $("pdList").innerHTML = "⏳ …";
+    try {
+      const j = await this.api("/dialer", { extra }, 15000); this._pd = j;
+      $("pdList").innerHTML = j.items.length ? j.items.map(x => `<div class="ln"><span><b>${esc(x.name || x.number)}</b> ${x.name ? `<small dir="ltr">${esc(x.number)}</small>` : ""}<br><small>${esc(x.why)}${x.note ? " — " + esc(x.note) : ""}</small></span><small>${x.best ? "🕒 " + esc(x.best.slot) : ""}</small></div>`).join("") : "مفيش حد مستني مكالمة منك 👌";
+    } catch (e) { $("pdList").textContent = e.message; }
+  },
+  dialerStart() {
+    const j = this._pd; if (!j || !j.items.length) { toast("القايمة فاضية"); return; }
+    $("pdSheet").classList.remove("on"); NQDialer.startItems(j.items, j.wrap);
+  },
+
+  /* ---- 7) أزرار السماعة (Jabra / Poly / بلوتوث) ---- */
+  headset() {
+    const act = () => { const P = NQPhone; if (!P.session) return; if (P.direction === "in" && !P.callStart) P.answer(); else P.hangup(); };
+    window.NQHeadset = act;
+    addEventListener("keydown", e => { if (!NQPhone.session) return; if (e.key === "MediaPlayPause" || e.key === "HeadsetHook") { e.preventDefault(); act(); } else if (e.key === "MediaStop") { e.preventDefault(); NQPhone.hangup(); } });
+    try { if ("mediaSession" in navigator) { const ms = navigator.mediaSession;
+      for (const [a, f] of [["play", act], ["pause", act], ["hangup", () => NQPhone.session && NQPhone.hangup()], ["togglemicrophone", () => NQPhone.session && NQPhone.toggleMute()]]) { try { ms.setActionHandler(a, f); } catch (e) {} } } } catch (e) {}
+    this.hid();
+  },
+  /* سماعات الكول سنتر USB: صفحة Telephony في HID — Hook Switch (0x20) و Phone Mute (0x2F)، واللمبات (LED: Off-Hook 0x17 / Ring 0x18 / Mute 0x09) */
+  async hid() {
+    if (!navigator.hid) return;
+    const TEL = 0x0B, LED = 0x08, U = (p, u) => (p << 16) | u;
+    const layout = reps => { const m = {}; for (const rep of reps || []) { let bit = 0; const a = [];
+      for (const it of rep.items || []) { const n = it.reportCount || 1, sz = it.reportSize || 1, us = it.usages || [];
+        if (sz === 1 && us.length) for (let k = 0; k < n; k++) a.push({ u: us[Math.min(k, us.length - 1)], bit: bit + k });
+        bit += n * sz; }
+      m[rep.reportId] = { items: a, bytes: Math.ceil(bit / 8) }; } return m; };
+    const open = async d => {
+      if (d._nq) return; const cols = (d.collections || []).filter(c => c.usagePage === TEL || c.usagePage === LED); if (!cols.length) return; d._nq = 1;
+      try { if (!d.opened) await d.open(); } catch (e) { return; }
+      const ins = layout(cols.flatMap(c => c.inputReports || [])), outs = layout(cols.flatMap(c => c.outputReports || []));
+      let hook = -1, muteAt = 0;
+      d.addEventListener("inputreport", e => {
+        const L = ins[e.reportId]; if (!L) return; const dv = e.data, get = b => (b >> 3) < dv.byteLength ? (dv.getUint8(b >> 3) >> (b & 7)) & 1 : 0;
+        for (const x of L.items) {
+          const v = get(x.bit);
+          if (x.u === U(TEL, 0x20) && v !== hook) {
+            const prev = hook; hook = v; if (prev === -1) continue;
+            const P = NQPhone; if (!P.session) continue;
+            if (v && P.direction === "in" && !P.callStart) P.answer(); else if (!v && P.callStart) P.hangup();
+          }
+          if (x.u === U(TEL, 0x2F) && v && Date.now() - muteAt > 600 && NQPhone.session) { muteAt = Date.now(); NQPhone.toggleMute(); this.leds({ mute: NQPhone.muted ? 1 : 0 }); }
+        }
+      });
+      this.dev.push({ d, outs });
+      try { NQDiag.add("start", "headset " + (d.productName || "").slice(0, 40), { vid: d.vendorId, pid: d.productId }); } catch (e) {}
+    };
+    try { (await navigator.hid.getDevices()).forEach(open); navigator.hid.addEventListener("connect", e => open(e.device)); } catch (e) {}
+  },
+  _led: { ring: 0, off: 0, mute: 0 },
+  leds(st) {
+    Object.assign(this._led, st); if (!this.dev.length) return;
+    const LED = 0x08, want = { [(LED << 16) | 0x18]: this._led.ring, [(LED << 16) | 0x17]: this._led.off, [(LED << 16) | 0x09]: this._led.mute };
+    for (const { d, outs } of this.dev) for (const id in outs) {
+      const L = outs[id]; if (!L.items.some(x => x.u in want)) continue;
+      const buf = new Uint8Array(L.bytes); for (const x of L.items) if (want[x.u]) buf[x.bit >> 3] |= 1 << (x.bit & 7);
+      try { d.sendReport(+id, buf).catch(() => {}); } catch (e) {}
+    }
+  },
+
+  /* ---- 8) المكالمة بتتوتر؟ (صوت العميل عالي عن العادي + مقاطعات كتير) → تنبيه للمدير يسمع/يوشوش ---- */
+  tenseStart(s) {
+    this.tenseStop();
+    if ((typeof NO_WA !== "undefined" && NO_WA) || !s || !s.connection || NQPhone.session !== s) return;
+    try {
+      const pc = s.connection, ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const mk = tr => { if (!tr) return null; const a = ctx.createAnalyser(); a.fftSize = 1024; ctx.createMediaStreamSource(new MediaStream([tr])).connect(a); return a; };
+      const rx = mk((pc.getReceivers().find(r => r.track && r.track.kind === "audio") || {}).track);
+      const tx = mk((pc.getSenders().find(r => r.track && r.track.kind === "audio") || {}).track);
+      if (!rx) { ctx.close(); return; }
+      const buf = new Float32Array(1024), rms = a => { if (!a) return 0; a.getFloatTimeDomainData(buf); let q = 0; for (let i = 0; i < buf.length; i++) q += buf[i] * buf[i]; return Math.sqrt(q / buf.length); };
+      const z = { ctx, t0: Date.now(), base: [], win: [], hits: 0, sent: false, num: NQPhone.peer };
+      z.iv = setInterval(() => {
+        if (NQPhone.session !== s || s.isEnded()) return this.tenseStop();
+        const r = rms(rx), t = rms(tx), rs = r > 0.02, ts = t > 0.02;
+        if (Date.now() - z.t0 < 40000 && rs) z.base.push(r);
+        z.win.push({ r, rs, both: rs && ts }); if (z.win.length > 80) z.win.shift();
+        if (z.sent || Date.now() - z.t0 < 45000 || z.win.length < 80) return;
+        const bs = z.base.slice().sort((a, b) => a - b), base = bs.length > 20 ? bs[bs.length >> 1] : 0.05;
+        const sp = z.win.filter(x => x.rs), loud = sp.filter(x => x.r > base * 2.2).length / Math.max(8, sp.length), over = z.win.filter(x => x.both).length / z.win.length;
+        const score = Math.round(Math.min(100, loud * 120 + over * 150));
+        z.hits = score >= 70 ? z.hits + 1 : 0;
+        if (z.hits >= 12) { z.sent = true;
+          const why = [loud > 0.4 ? "صوت العميل أعلى من أوله بكتير" : "", over > 0.25 ? "مقاطعات كتير" : ""].filter(Boolean).join(" + ");
+          this.api("/tense", { number: z.num, score, why }, 5000).catch(() => {}); try { NQDiag.add("tense", why, { score, num: z.num }); } catch (e) {} }
+      }, 250);
+      this._tz = z;
+    } catch (e) {}
+  },
+  tenseStop() {
+    const z = this._tz; if (!z) return; this._tz = null; clearInterval(z.iv); try { z.ctx.close(); } catch (e) {}
+    if (z.sent) this.api("/tense/clear", {}, 5000).catch(() => {});
+  },
+
+  /* ---- 9) المدرّب الذكي: نصيحة كل يوم + تمرين محاكاة مع «عميل» ---- */
+  async coachDaily(force) {
+    const day = isoDay(new Date()); if (!force && store.get("nq_coach_day", "") === day) return;
+    try { const j = await this.api("/coach", { action: "tip" }, 30000);
+      if (j.ok && j.tip) { store.set("nq_coach_day", day); this.coachShow(j.tip); } else if (force) toast(j.msg || "مفيش نصيحة دلوقتي"); }
+    catch (e) { if (force) toast(e.message); }
+  },
+  coachShow(t) {
+    $("coachTip").innerHTML = `<div class="sec">${esc(t.title || "نصيحة النهارده")}</div><div style="line-height:1.7">${esc(t.text || "")}</div>${t.say ? `<div class="bub me" style="max-width:100%">🗣️ قول: «${esc(t.say)}»</div>` : ""}<small style="color:var(--muted)">${esc(t.source || "")}</small>`;
+    $("coachChat").innerHTML = ""; $("coachIn").style.display = "none"; $("coachEnd").hidden = true; $("coachGo").hidden = false;
+    $("coachSheet").classList.add("on");
+  },
+  drillStart() { this._dm = []; this._obj = ""; $("coachChat").innerHTML = ""; $("coachIn").style.display = "flex"; $("coachGo").hidden = true; $("coachEnd").hidden = false; this.drillSend("ألو، السلام عليكم، معاك من NQ"); },
+  async drillSend(txt) {
+    const inp = $("coachMsg"), t = (txt || inp.value || "").trim(); if (!t) return; inp.value = "";
+    this._dm.push({ me: 1, text: t }); this.drillPaint("⏳");
+    try { const j = await this.api("/coach", { action: "drill", messages: this._dm, objection: this._obj }, 40000);
+      if (!j.ok) { this.drillPaint(); toast(j.msg || "التمرين وقف"); return; }
+      this._obj = j.objection || this._obj; this._dm.push({ me: 0, text: j.reply }); this.drillPaint(); }
+    catch (e) { this.drillPaint(); toast(e.message); }
+  },
+  drillPaint(wait) {
+    $("coachChat").innerHTML = (this._obj ? `<small style="color:var(--muted)">الاعتراض: ${esc(this._obj)}</small>` : "") + this._dm.map(m => `<div class="bub ${m.me ? "me" : "cu"}">${esc(m.text)}</div>`).join("") + (wait ? `<div class="bub cu">${wait}</div>` : "");
+    $("coachChat").scrollTop = 1e6;
+  },
+  async drillEnd() {
+    $("coachIn").style.display = "none"; $("coachEnd").hidden = true; $("coachGo").hidden = false;
+    try { const j = await this.api("/coach", { action: "end", messages: this._dm, objection: this._obj }, 40000); const r = j.result || {};
+      $("coachChat").innerHTML += `<div class="sec">🏁 تقييمك: ${r.score != null ? esc(r.score) + "/10" : "—"}</div>${r.good ? `<div>👍 ${esc(r.good)}</div>` : ""}${r.improve ? `<div>🎯 ${esc(r.improve)}</div>` : ""}${r.better ? `<div class="bub me" style="max-width:100%">🗣️ أحسن: «${esc(r.better)}»</div>` : ""}`;
+      $("coachChat").scrollTop = 1e6; } catch (e) { toast(e.message); }
+  },
+
+  start() {
+    this.iceCached(); this.headset();
+    setTimeout(() => this.turn(), 3000); setInterval(() => this.turn(), 6 * 3600e3);
+    setTimeout(() => this.netcheck(), 9000);
+    addEventListener("online", () => setTimeout(() => this.netcheck(), 3000));
+    setTimeout(() => this.coachDaily(), 25000);
+  }
+};
+window.NQPlus = NQPlus;
 const NQCont = {
   s: null, iv: null,
   wire(s) {
@@ -4874,6 +5175,7 @@ const NQGuard = {
   }
 };
 NQGuard.start();
+try { NQPlus.start(); } catch (e) {}
 window.NQGuard = NQGuard;
 window.NQPhone = NQPhone;
 window.NQDiag = NQDiag; try { NQDiag.init(); } catch (e) {}

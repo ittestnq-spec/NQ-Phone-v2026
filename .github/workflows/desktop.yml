@@ -21,7 +21,7 @@ jobs:
         run: |
           set -e
           python tests/check_syntax.py
-          for f in tests/test_ui_phone.py tests/test_desktop_guard.py tests/test_call_continuity.py tests/test_desktop_smoke.py tests/test_incoming_popup.py; do echo "== $f"; python "$f"; done
+          for f in tests/test_ui_phone.py tests/test_desktop_guard.py tests/test_call_continuity.py tests/test_desktop_smoke.py tests/test_incoming_popup.py tests/test_plus_client.py; do echo "== $f"; python "$f"; done
   win:
     needs: test
     runs-on: windows-latest

@@ -498,7 +498,7 @@ def callbacks(days: int | None = None) -> list:
         out.append({"number": last.get("number"), "digits": d, "missed": len(missed), "first": first["time"],
                     "last": last["time"], "ext": ext, "name": names.get(ext, ext), "owner": bool(own),
                     "tries": len(tries), "lastTry": tries[-1]["time"] if tries else None,
-                    "customer": note.get("customer") or "",
+                    "customer": note.get("customer") or "", "requested": bool((CTX.get("cb_req") or (lambda x: False))(d)),
                     "waitMin": int((dt.datetime.now(dt.timezone.utc) - _ts(first["time"])).total_seconds() // 60)})
     out.sort(key=lambda x: x["first"])
     return out
@@ -630,6 +630,7 @@ def live() -> list:
             continue
         c = chans.get(e)
         res.append({"ext": e, "name": names.get(e, r.get("name") or e), "team": r.get("team", ""),
+                    "tense": (CTX.get("tense") or (lambda x: None))(e) if c else None,
                     "state": c["state"] if c else ("idle" if online.get(e) else "off"),
                     "sec": c["sec"] if c else 0, "number": c["number"] if c else "", "dir": c["dir"] if c else ""})
     order = {"talk": 0, "ring": 1, "idle": 2, "off": 3}

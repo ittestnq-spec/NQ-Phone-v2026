@@ -1,6 +1,6 @@
 // NQ Phone لويندوز — برنامج واحد: التليفون + لوحة التحكم في شباك واحد بقائمة جانبية.
 // التليفون شغّال طول الوقت في الخلفية (عشان المكالمات توصل) حتى وأنت بتتصفح الداشبورد.
-const { app, BrowserWindow, WebContentsView, Tray, Menu, shell, session, ipcMain, Notification, nativeImage, protocol, net, powerMonitor, screen } = require("electron");
+const { app, BrowserWindow, WebContentsView, Tray, Menu, shell, session, ipcMain, Notification, nativeImage, protocol, net, powerMonitor, screen, globalShortcut } = require("electron");
 const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
@@ -433,9 +433,14 @@ async function dashLogin(user, pass) {
 }
 
 app.whenReady().then(() => {
-  const ok = (wc, perm) => { try { return new URL(wc.getURL()).host === HOST && ["media", "notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen"].includes(perm); } catch (e) { return false; } };
+  const ok = (wc, perm) => { try { return new URL(wc.getURL()).host === HOST && ["media", "notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "hid"].includes(perm); } catch (e) { return false; } };
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(ok(wc, perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ok(wc, perm));
+  /* 4.52: أزرار سماعات الكول سنتر (Jabra / Poly / EPOS / Yealink / Logitech / Microsoft): زرار الرد والقفل والكتم
+     بتوصل للتليفون من غير ما الموظف يدوس على الشاشة. بنسمح بأجهزة HID بتاعة الشركات دي بس (مش أي جهاز). */
+  const HID_VENDORS = new Set([0x0B0E, 0x047F, 0x1395, 0x6993, 0x046D, 0x045E, 0x1FB1]);
+  try { session.defaultSession.setDevicePermissionHandler((d) => d.deviceType === "hid" && d.device && HID_VENDORS.has(d.device.vendorId)); } catch (e) {}
+  session.defaultSession.on("select-hid-device", (ev, details, cb) => { ev.preventDefault(); const d = (details.deviceList || []).find((x) => HID_VENDORS.has(x.vendorId)); cb(d ? d.deviceId : ""); });
   bundledPhone();
   if (!app.getLoginItemSettings().wasOpenedAtLogin && process.argv.indexOf("--hidden") < 0 && !fs.existsSync(path.join(app.getPath("userData"), ".nq-login"))) {
     app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"] });
@@ -468,9 +473,23 @@ ipcMain.on("shell:dashLogout", async () => {
   try { await session.defaultSession.fetch(DASH_URL + "api/auth/logout", { method: "POST", credentials: "include" }); } catch (e) {}
   dashV && dashV.webContents.reload();
 });
+/* 4.52: زرار السماعة البلوتوث/الميديا (Play/Pause) بيرد على المكالمة أو يقفلها — بنمسكه بس وقت الرنة أو المكالمة،
+   وبنسيبه للبرامج التانية (Spotify/YouTube) باقي الوقت */
+let mediaKeyOn = false;
+function mediaKeys(on) {
+  if (on === mediaKeyOn) return; mediaKeyOn = on;
+  try {
+    if (on) {
+      globalShortcut.register("MediaPlayPause", () => phoneJs("window.NQHeadset&&NQHeadset('key')"));
+      globalShortcut.register("MediaStop", () => phoneJs("NQPhone.session&&NQPhone.hangup()"));
+    } else { globalShortcut.unregister("MediaPlayPause"); globalShortcut.unregister("MediaStop"); }
+  } catch (e) {}
+}
+app.on("will-quit", () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
 ipcMain.on("view:state", (e, st) => {
   if (st.kind === "phone") {
     callActive = !!st.inCall;
+    mediaKeys(!!(st.inCall || st.ringing));
     if (st.ringing) ringSeenOn = Date.now();
     // الرنة خلصت (اترد عليها / اترفضت / المتصل قفل): النافذة الصغيرة تختفي
     else if (ringNum && Date.now() - ringSince > 2500 && Date.now() - ringSeenOn > 1500) ringPopHide();

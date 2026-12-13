@@ -532,8 +532,10 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
     <div class="tab" data-p="eval">⭐ تقييم الموظفين</div>
     <div class="tab" data-p="ins">🧭 المشاكل وأسباب عدم الشراء</div>
     <div class="tab" data-p="train">🏋️ خطط التدريب</div>
+    <div class="tab" data-p="obj">🧱 الاعتراضات المتكررة</div>
   </div></div>
   <div class="tab" data-p="diag">🩺 صحة الأجهزة <span class="tcount" id="dgCount"></span></div>
+  <div class="tab" data-p="netq">📶 جودة الشبكة <span class="tcount" id="nqCount"></span></div>
   <div class="tab" data-p="set">⚙️ الإعدادات</div>
 </div>
 </div>
@@ -927,6 +929,25 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   <div class="card"><div class="tw"><table id="dgTbl"></table></div></div>
   <div id="dgEvents"></div>
 </div>
+<div class="page" id="p-netq">
+  <div class="filters">
+    <div class="seg2" id="nqSeg"><button data-d="1">النهارده</button><button data-d="7" class="on">آخر 7 أيام</button><button data-d="30">آخر 30 يوم</button></div>
+    <button class="btn o sm" onclick="loadNetq()">⟳ تحديث</button>
+  </div>
+  <div class="note" style="margin-bottom:14px">جودة الصوت والنت عند كل موظف من المكالمات الحقيقية (MOS، التأخير، الفقد، التذبذب) + فحص النت اللي البرنامج بيعمله أول ما يفتح. الأضعف فوق ومعاه النصيحة.</div>
+  <div id="nqKpis" class="kpis"></div>
+  <div class="card"><div class="tw"><table id="nqTbl"></table></div></div>
+  <div class="card" style="margin-top:14px"><h3>🕒 المكالمات الوحشة حسب ساعة اليوم</h3><div id="nqHours"></div></div>
+  <div class="card" style="margin-top:14px"><h3>📞 أنسب أوقات العملاء بيردوا فيها (آخر 60 يوم)</h3><div id="btBox"></div></div>
+</div>
+<div class="page" id="p-obj">
+  <div class="filters">
+    <div class="seg2" id="obSeg"><button data-d="7">أسبوع</button><button data-d="30" class="on">شهر</button><button data-d="90">3 شهور</button></div>
+    <button class="btn o sm" onclick="loadObj()">⟳ تحديث</button>
+  </div>
+  <div class="note" style="margin-bottom:14px">كل الاعتراضات اللي الـ AI لقاها في المكالمات المتحللة، متجمّعة حسب النوع: بتتكرر قد إيه، الموظفين بيحلّوها بنسبة كام، وأحسن ردود اتقالت فعلًا (تنفع تدريب للفريق كله).</div>
+  <div id="obBox"></div>
+</div>
 <div class="page" id="p-set">
   <div class="set-grid">
     <div class="card set-c"><h3>👥 الموظفين والفرق والمديرين</h3>
@@ -978,6 +999,19 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
       <div style="font-size:13px;margin-top:4px"><b>مسموح لهم يتخطوا التعارض:</b> <span class="muted">(يتصلوا بأي عميل من غير تنبيه، ومكالماتهم مبتحجزش العميل لهم)</span></div>
       <div id="owExempt" class="mg-teams"></div>
       <div style="display:flex;align-items:center;gap:8px"><button class="btn sm" onclick="owSave()">💾 حفظ</button><span id="owMsg"></span></div></div>
+    <div class="card set-c" id="plCard"><h3>⚡ المميزات الجديدة (4.52)</h3>
+      <div id="plStat" class="muted" style="font-size:13px;margin-bottom:8px"></div>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="plTense" style="width:auto"> تنبيه لما مكالمة تتوتر (صوت العميل عالي + مقاطعات)</label>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="plCoach" style="width:auto"> المدرّب الذكي للموظفين (نصيحة يومية + تمرين)</label>
+      <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="plTodo" style="width:auto"> مهام المكالمة من الـ AI تتحط في «مهامي» عند الموظف بتاريخها</label>
+      <div style="font-size:13px;margin-top:8px"><b>التقرير الأسبوعي</b> (تليجرام + الإيميل + واتساب): <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="plWeekly" style="width:auto"> شغال</label></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px">يوم <select id="plDay" class="ap-in"><option value="6">الأحد</option><option value="0">الاتنين</option><option value="1">التلات</option><option value="2">الأربع</option><option value="3">الخميس</option><option value="4">الجمعة</option><option value="5">السبت</option></select> الساعة <input id="plHour" type="number" min="0" max="23" class="ap-in" style="width:70px"></div>
+      <input id="plWa" class="ap-in" placeholder="أرقام واتساب المديرين (افصل بفاصلة) — مثلًا 9665xxxxxxxx" style="width:100%;margin-top:6px">
+      <input id="plTpl" class="ap-in" placeholder="اسم قالب واتساب المعتمد من Meta (فيه متغير واحد {{1}})" style="width:100%;margin-top:6px">
+      <div style="font-size:13px;margin-top:8px"><b>ملف العميل من NQ ERP</b> — المسارات في الـ API بتاعه:</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input id="plInv" class="ap-in" placeholder="الفواتير"><input id="plCon" class="ap-in" placeholder="العقود"><input id="plCmp" class="ap-in" placeholder="الشكاوى"><input id="plVis" class="ap-in" placeholder="الزيارات"></div>
+      <input id="plCrm" class="ap-in" placeholder="مسار ملاحظات العميل في NQ ERP (POST) — فاضي = المهام عندنا بس" style="width:100%;margin-top:6px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" onclick="plSave()">💾 حفظ</button><button class="btn o sm" onclick="plWeekly()">📤 ابعت التقرير الأسبوعي دلوقتي</button><span id="plMsg"></span></div></div>
   </div>
 </div>
 <div class="page" id="p-eval">
@@ -1171,7 +1205,7 @@ async function loadCalls(from,to){
   const rows=await r.json();
   CALLS=rows.filter(c=>REPS.some(x=>x.id===c.ext)).map(c=>({
     id:c.id, t:new Date(c.time), rep:c.ext, dir:c.dir, st:c.status, dur:c.talkSec, ring:c.ringSec,
-    num:c.number, cust:(c.note&&c.note.customer)||c.customer||'—', rec:!!c.hasRecording, ai:!!c.analyzed, tx:!!c.transcribed, sup:c.supNote||'', sim:c.source==='sim', note:c.note||null
+    num:c.number, cust:(c.note&&c.note.customer)||c.customer||'—', rec:!!c.hasRecording, ai:!!c.analyzed, tx:!!c.transcribed, sup:c.supNote||'', sim:c.source==='sim', note:c.note||null, recon:c.reconnected||0
   })).sort((a,b)=>b.t-a.t);
   loadedRange=key;
 }
@@ -1352,7 +1386,7 @@ function renderLog(){
     const r=repOf(c.rep);
     return `<tr id="row-${esc(c.id)}"><td class="c">${(logPage-1)*PS+i+1}</td><td>${dmy(c.t)} ${c.t.toLocaleTimeString('en-GB')}</td><td>${esc(r.name)} <span class="muted" style="font-size:12px">(${esc(r.id)})</span></td><td>${esc(teamOf(r.team).name)}</td>
     <td style="direction:ltr;text-align:right">${esc(c.num)}</td><td>${esc(c.cust)}</td>
-    <td><span class="badge ${c.dir==='out'?'b-out':'b-in'}">${c.dir==='out'?'↗ صادرة':'↙ واردة'}</span>${c.sim?' <span class="badge b-no" title="من شريحة الموظف — اترفعت من التطبيق">📱 شريحة</span>':''}</td>
+    <td><span class="badge ${c.dir==='out'?'b-out':'b-in'}">${c.dir==='out'?'↗ صادرة':'↙ واردة'}</span>${c.recon?' <span class="badge b-no" title="اتقطعت من النت والموظف رجّعها — اتحسبت مكالمة واحدة">🔁 اتقطعت ورجعت</span>':''}${c.sim?' <span class="badge b-no" title="من شريحة الموظف — اترفعت من التطبيق">📱 شريحة</span>':''}</td>
     <td><span class="badge ${stBadge(c.st)}">${c.st}</span></td><td class="c">${ms(c.ring)}</td><td class="c">${c.dur?ms(c.dur):'—'}</td>
     <td class="c">${c.rec?callActs(c.id,{ai:c.ai,tx:c.tx,sup:c.sup}):'—'}</td>
     <td style="white-space:normal;min-width:220px;max-width:340px" class="nt">${c.note?`${c.note.outcome?`<span class="badge b-out">${esc(c.note.outcome)}</span> `:''}${esc(c.note.summary||'')}${c.note.followUp?`<div class="muted">متابعة: ${esc(c.note.followUp)}</div>`:''}`:'<span class="muted">—</span>'}</td></tr>`}).join('');
@@ -1595,6 +1629,9 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   if(t.dataset.p==='set')owLoad();
   if(t.dataset.p==='ins')loadIns();
   if(t.dataset.p==='train')loadTrain();
+  if(t.dataset.p==='netq')loadNetq();
+  if(t.dataset.p==='obj')loadObj();
+  if(t.dataset.p==='set')plLoad();
   if(t.dataset.p==='cb')loadCb();
   if(t.dataset.p==='tg')loadTg();
   if(t.dataset.p==='goals')loadGoals();
@@ -1994,7 +2031,7 @@ let ROLE='admin';
   $('rpUser').textContent=w.name||w.user||''; if(w.role==='admin')$('whoBox').innerHTML=`👤 المدير: <b>${esc(w.user||'')}</b>`;
   if(w.role==='rep'){
     $('whoBox').innerHTML=`🙋 <b>${esc(w.name)}</b> <span class="muted">(تحويلة ${esc(w.ext)}${w.teamName?' · '+esc(w.teamName):''})</span>`;
-    document.querySelectorAll('.tab[data-p="set"],.tab[data-p="diag"]').forEach(t=>t.remove());
+    document.querySelectorAll('.tab[data-p="set"],.tab[data-p="diag"],.tab[data-p="netq"]').forEach(t=>t.remove());
     document.body.classList.add('leader','rep');
   }
   if(w.role==='leader'||w.role==='manager'){
@@ -2346,7 +2383,7 @@ function renderLive(){
   if(!LV.length){el.innerHTML='<div class="muted">مفيش موظفين</div>';return}
   el.innerHTML=LV.map(r=>{const st={talk:(r.dir==='spy'?'🎧 بيسمع ':'📞 في مكالمة ')+secTxt(r.sec+add),ring:'🔔 بيرن',idle:'متاح',off:'التليفون مقفول'}[r.state];
     return `<div class="lv ${r.state}"><b>${esc(r.name)} <span class="muted" style="font-weight:400">(${esc(r.ext)})</span></b>
-      <span class="st"><i></i>${st}${r.number&&r.dir!=='spy'?` · <span class="ltr">${esc(r.number)}</span> ${r.dir==='out'?'↗':'↙'}`:''}</span>
+      <span class="st"><i></i>${r.tense?'<b style="color:#D93A3A">⚠️ بتتوتر</b> · ':''}${st}${r.number&&r.dir!=='spy'?` · <span class="ltr">${esc(r.number)}</span> ${r.dir==='out'?'↗':'↙'}`:''}</span>
       ${r.state==='talk'&&r.dir!=='spy'?`<div class="sb"><button title="اسمع من غير ما حد يحس" onclick="spy('${jsq(r.ext)}',1)">🎧</button><button title="وشوش للموظف — العميل مش هيسمعك" onclick="spy('${jsq(r.ext)}',2)">🗣️</button><button title="ادخل المكالمة — الاتنين هيسمعوك" onclick="spy('${jsq(r.ext)}',3)">📢</button></div>`:''}</div>`}).join('');
 }
 setInterval(()=>{if(document.visibilityState!=='visible')return; if($('p-dash').classList.contains('active')||!$('tvView').hidden)loadLive(); else renderLive();},5000);
@@ -2379,7 +2416,7 @@ async function loadCb(){
     const cb=j.callbacks||[], fu=j.followups||[], ld=j.leads||[];
     $('cbCount').textContent=(cb.length+fu.length)||''; $('cbN1').textContent=cb.length||''; $('cbN2').textContent=fu.length||''; $('cbN3').textContent=ld.length||'';
     $('cbList').innerHTML=cb.length?`<table class="cb-t"><tr><th>العميل</th><th>اتصل</th><th>أول مرة</th><th>مستني من</th><th>عند مين</th><th>حاولوا يكلموه</th><th></th></tr>${cb.map(c=>`<tr class="${c.waitMin>60?'late':''}">
-      <td><b>${esc(c.customer||'')}</b> <span class="ltr">${esc(c.number)}</span></td><td>${c.missed} مرة</td><td>${new Date(c.first).toLocaleString('ar-EG',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</td>
+      <td>${c.requested?'<span class="badge b-in" title="استنى في الطابور وطلب حد يكلّمه">📞 طلب يتكلّم</span> ':''}<b>${esc(c.customer||'')}</b> <span class="ltr">${esc(c.number)}</span></td><td>${c.missed} مرة</td><td>${new Date(c.first).toLocaleString('ar-EG',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</td>
       <td class="${c.waitMin>60?'wait-bad':c.waitMin>15?'wait-mid':''}">${waitTxt(c.waitMin)}</td><td>${esc(c.name)} <span class="muted">(${esc(c.ext)})${c.owner?' · صاحب العميل':''}</span></td>
       <td>${c.tries?`${c.tries} مرة — آخر مرة ${agoTxt(c.lastTry)} ومردش`:'<span class="wait-bad">ولا مرة</span>'}</td>${cbDoneBtn('cb',c.digits)}</tr>`).join('')}</table>`:'<div class="muted">👏 مفيش عميل مستني رد</div>';
     $('fuList').innerHTML=fu.length?`<table class="cb-t"><tr><th>العميل</th><th>ميعاد المتابعة</th><th>الموظف</th><th>الملخص</th><th></th></tr>${fu.map(f=>`<tr class="${f.late>0?'late':''}">
@@ -3080,7 +3117,55 @@ async function tmSave(){return orgSave()}
   function scan(root){(root.querySelectorAll?root:document).querySelectorAll('input[type=password]:not([data-eye])').forEach(add);}
   function start(){scan(document);new MutationObserver(function(ms){for(var i=0;i<ms.length;i++)for(var j=0;j<ms[i].addedNodes.length;j++){var n=ms[i].addedNodes[j];if(n.nodeType!==1)continue;if(n.matches&&n.matches('input[type=password]:not([data-eye])'))add(n);else if(n.querySelector&&n.querySelector('input[type=password]:not([data-eye])'))scan(n);}}).observe(document.body,{childList:true,subtree:true});}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
-})();</script>
+})();
+/* ===================== 4.52: جودة الشبكة + الاعتراضات + إعدادات المميزات الجديدة ===================== */
+let NQ_DAYS=7, OB_DAYS=30;
+document.querySelectorAll('#nqSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nqSeg button').forEach(x=>x.classList.toggle('on',x===b));NQ_DAYS=+b.dataset.d;loadNetq()});
+document.querySelectorAll('#obSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#obSeg button').forEach(x=>x.classList.toggle('on',x===b));OB_DAYS=+b.dataset.d;loadObj()});
+async function plGet(u){const r=await fetch(API_BASE+u,{cache:'no-store'});if(!r.ok)throw new Error(r.status===404?'السيرفر محتاج تحديث (sudo nq-update)':'HTTP '+r.status);return r.json()}
+const nqCls=g=>({'ممتاز':'b-ans','كويس':'b-in','ضعيف':'b-no','وحش':'b-miss'}[g]||'');
+async function loadNetq(){
+  $('nqTbl').innerHTML='<tr><td class="muted c" style="padding:20px">بيحمّل…</td></tr>';
+  let j; try{j=await plGet('/netq?days='+NQ_DAYS)}catch(e){$('nqTbl').innerHTML=`<tr><td class="muted c" style="padding:20px">${esc(e.message)}</td></tr>`;return}
+  const k=j.kpi; $('nqCount').textContent=k.weak||'';
+  $('nqKpis').innerHTML=`<div class="kpi"><div class="l">مكالمات اتقاست</div><div class="v">${k.calls}</div></div>
+    <div class="kpi ${k.bad?'red':''}"><div class="l">صوتها وحش</div><div class="v">${k.bad}</div></div>
+    <div class="kpi"><div class="l">متوسط جودة الصوت (MOS)</div><div class="v">${k.mos??'—'}<small class="muted" style="font-size:13px"> / 4.5</small></div></div>
+    <div class="kpi ${k.drops?'orange':''}"><div class="l">فصل / قطع صوت</div><div class="v">${k.drops}</div></div>
+    <div class="kpi ${k.weak?'red':''}"><div class="l">موظفين النت عندهم ضعيف</div><div class="v">${k.weak}</div></div>`;
+  $('nqTbl').innerHTML=j.rows.length?`<tr><th>الموظف</th><th class="c">التقدير</th><th class="c">مكالمات</th><th class="c">MOS</th><th class="c">التأخير</th><th class="c">الفقد</th><th class="c">التذبذب</th><th class="c">فصل / قطع</th><th class="c">آخر فحص نت</th><th>النصيحة</th></tr>`+
+    j.rows.map(r=>`<tr><td><b>${esc(r.name)}</b> <span class="muted">${esc(r.ext)}</span></td><td class="c"><span class="badge ${nqCls(r.grade)}">${r.grade} ${r.score}</span></td>
+      <td class="c">${r.calls}${r.bad?` <span class="muted">(${r.bad} وحشة)</span>`:''}</td><td class="c">${r.mos??'—'}</td><td class="c">${r.rtt!=null?r.rtt+'ms':'—'}</td>
+      <td class="c">${r.loss!=null?r.loss+'%':'—'}</td><td class="c">${r.jit!=null?r.jit+'ms':'—'}</td><td class="c">${(r.ws_down+r.ice_drop+r.ice_fail)||'—'}${r.reconnect?` <span class="muted">🔁${r.reconnect}</span>`:''}</td>
+      <td class="c" style="font-size:12px">${r.net?`<span class="badge ${nqCls(r.net.grade)}">${esc(r.net.grade||'')}</span> ${r.net.rtt??''}ms`:'—'}</td><td style="font-size:12.5px">${esc(r.advice||'')}</td></tr>`).join('')
+    :'<tr><td class="muted c" style="padding:24px">لسه مفيش بيانات — بتتجمع من الأجهزة بعد التحديث</td></tr>';
+  const mx=Math.max(1,...j.hours.map(h=>h.calls));
+  $('nqHours').innerHTML=`<div style="display:flex;gap:3px;align-items:flex-end;height:120px;direction:ltr">${j.hours.map(h=>`<div title="${h.h}:00 — ${h.calls} مكالمة، ${h.bad} وحشة" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><div style="background:#D93A3A;height:${h.bad/mx*100}%"></div><div style="background:#0F7C7A;opacity:.35;height:${(h.calls-h.bad)/mx*100}%"></div><small style="font-size:9px;text-align:center">${h.h}</small></div>`).join('')}</div>`;
+  try{const b=await plGet('/besttime');const row=a=>a.map(x=>`<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="width:130px">${esc(x.label)}</span><div style="flex:1;background:var(--border);border-radius:6px;height:12px"><div style="width:${x.rate}%;background:#0F7C7A;height:100%;border-radius:6px"></div></div><b style="width:90px">${x.rate}% <small class="muted">(${x.calls})</small></b></div>`).join('');
+    $('btBox').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px"><div><b>حسب الساعة</b>${row(b.slots)}</div><div><b>حسب اليوم</b>${row(b.days)}</div></div><p class="muted" style="font-size:12.5px">النسبة = المكالمات الصادرة اللي اترد عليها واتكلّموا أكتر من 10 ثواني. كل عميل ليه أنسب وقت خاص بيه بيظهر للموظف في بطاقة العميل وفي الاتصال المتتابع.</p>`}catch(e){$('btBox').textContent=e.message}
+}
+async function loadObj(){
+  $('obBox').innerHTML='<div class="muted">بيحمّل…</div>';
+  let j; try{j=await plGet('/objections?days='+OB_DAYS)}catch(e){$('obBox').textContent=e.message;return}
+  if(!j.total){$('obBox').innerHTML='<div class="card muted">مفيش اعتراضات في المكالمات المتحللة في الفترة دي</div>';return}
+  $('obBox').innerHTML=`<div class="muted" style="margin-bottom:8px">${j.total} اعتراض في الفترة</div>`+j.rows.map(r=>`<div class="card" style="margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3 style="margin:0">${esc(r.cat)}</h3><div><span class="badge">${r.count} مرة · ${r.pct}%</span> <span class="badge ${r.resolvedPct>=60?'b-ans':r.resolvedPct>=35?'b-no':'b-miss'}">اتحل ${r.resolvedPct}%</span></div></div>
+    <div class="muted" style="font-size:13px;margin:6px 0">زي: ${r.examples.map(x=>'«'+esc(x)+'»').join(' · ')}</div>
+    ${r.answers.length?`<div style="font-size:13.5px"><b>✅ ردود نجحت:</b>${r.answers.map(a=>`<div style="padding:4px 0">• ${esc(a.how)} <span class="muted">— ${esc(a.name)}</span></div>`).join('')}</div>`:''}
+    <div style="font-size:12.5px;margin-top:6px">${r.best.length?`🏆 الأحسن فيه: ${r.best.map(b=>esc(b.name)+' '+b.rate+'%').join('، ')}`:''}${r.weak.length?` &nbsp; 🎯 محتاجين تدريب: ${r.weak.map(b=>esc(b.name)+' '+b.rate+'%').join('، ')}`:''}</div></div>`).join('');
+}
+async function plLoad(){try{const j=await plGet('/plus/settings');
+  $('plTense').checked=j.tense;$('plCoach').checked=j.coach;$('plTodo').checked=j.aiTodo;$('plWeekly').checked=j.weekly;$('plDay').value=j.weeklyDay;$('plHour').value=j.weeklyHour;
+  $('plWa').value=(j.weeklyWa||[]).join(', ');$('plTpl').value=j.weeklyTpl||'';$('plInv').value=j.erp.invoices||'';$('plCon').value=j.erp.contracts||'';$('plCmp').value=j.erp.complaints||'';$('plVis').value=j.erp.visits||'';$('plCrm').value=j.aiCrmPath||'';
+  $('plStat').innerHTML=`TURN: ${j.turnReady?'✅ شغال':'⚠️ مش متثبّت — على السيرفر: <code>sudo nq-turn install</code>'} · Claude: ${j.aiReady?'✅':'⚠️ <code>sudo nq-setkey</code>'}${j.lastWeekly?' · آخر تقرير أسبوعي: '+new Date(j.lastWeekly).toLocaleString('ar-EG'):''}`;
+}catch(e){$('plStat').textContent=e.message}}
+async function plSave(){const b={tense:$('plTense').checked,coach:$('plCoach').checked,aiTodo:$('plTodo').checked,weekly:$('plWeekly').checked,weeklyDay:+$('plDay').value,weeklyHour:+$('plHour').value,
+  weeklyWa:$('plWa').value.split(',').map(x=>x.trim()).filter(Boolean),weeklyTpl:$('plTpl').value.trim(),aiCrmPath:$('plCrm').value.trim(),
+  erp:{invoices:$('plInv').value.trim(),contracts:$('plCon').value.trim(),complaints:$('plCmp').value.trim(),visits:$('plVis').value.trim()}};
+  try{const r=await fetch(API_BASE+'/plus/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||r.status);$('plMsg').textContent='✔ اتحفظ';plLoad()}catch(e){$('plMsg').textContent='✖ '+e.message}}
+async function plWeekly(){$('plMsg').textContent='⏳';try{const r=await fetch(API_BASE+'/plus/weekly-now',{method:'POST'});const j=await r.json();if(!r.ok)throw new Error(j.detail||r.status);
+  const x=j.res;$('plMsg').textContent=`✔ تليجرام: ${x.telegram?'اتبعت':'—'} · إيميل: ${x.email||'—'} · واتساب: ${(x.wa||[]).join('، ')||'—'}`}catch(e){$('plMsg').textContent='✖ '+e.message}}
+</script>
 
 </body>
 </html>
