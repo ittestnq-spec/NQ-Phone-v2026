@@ -14,6 +14,25 @@ sec() { echo; echo "${C}== $*${N}"; }
 aws() { command aws --region "$REGION" --output text "$@"; }
 echo "NQ Phone — مراجعة السيرفر من AWS  $(date '+%F %T')  (IP $IP · $REGION)"
 
+# اتشغّل على السيرفر نفسه (مش CloudShell)؟ السيرفر مالوش صلاحيات AWS، فبنعمل الفحص اللي ينفع من هنا ونقول نكمّل فين
+if ! command aws sts get-caller-identity >/dev/null 2>&1; then
+  if command -v nq-doctor >/dev/null 2>&1 || [[ -d /etc/asterisk ]]; then
+    wrn "ده اتشغّل على السيرفر نفسه، والسيرفر مالوش صلاحيات على حساب AWS — فحص البورتات والـ Snapshots والـ CPU لازم يتعمل من CloudShell:"
+    echo "        كونسول AWS ← الأيقونة >_ فوق (CloudShell) ← نفس الأمر"
+    sec "فحص السيرفر من جوه"
+    for s in nq-calls asterisk apache2 coturn fail2ban; do systemctl is-active --quiet "$s" 2>/dev/null && ok "$s شغال" || { [[ $s == coturn ]] && wrn "$s مش شغال (sudo nq-turn install)" || bad "$s واقف"; }; done
+    read -r _ SZ US AV PC _ < <(df -h / | tail -1); p=${PC%\%}; (( p >= 90 )) && bad "القرص مليان $PC (فاضل $AV)" || { (( p >= 75 )) && wrn "القرص $PC (فاضل $AV)" || ok "القرص: مستخدم $PC من $SZ"; }
+    read -r _ MT MU _ _ _ MA < <(free -m | sed -n 2p); (( MA < 300 )) && bad "الرام قربت تخلص: فاضل ${MA}MB من ${MT}MB" || ok "الرام: فاضل ${MA}MB من ${MT}MB"
+    L=$(cut -d' ' -f1-3 /proc/loadavg); ok "الحمل (load): $L · المعالجات: $(nproc)"
+    [[ -f /var/lib/nq-calls/backup.json ]] && ok "آخر نسخة احتياطية: $(grep -o '"at"[^,}]*' /var/lib/nq-calls/backup.json | head -1)" || wrn "مفيش سجل نسخ احتياطية (/var/lib/nq-calls/backup.json)"
+    sec "فحص من برّه (زي ما الموظف شايف)"
+  else
+    bad "مفيش صلاحيات AWS هنا — شغّل الأمر من AWS CloudShell (كونسول AWS ← الأيقونة >_ فوق)"; exit 1
+  fi
+  ONLY_OUT=1
+fi
+
+if [[ -z "${ONLY_OUT:-}" ]]; then
 sec "1) السيرفر"
 ID=$(aws ec2 describe-instances --filters "Name=ip-address,Values=$IP" --query 'Reservations[0].Instances[0].InstanceId' 2>/dev/null)
 if [[ -z "$ID" || "$ID" == None ]]; then
@@ -61,7 +80,8 @@ if covered udp 5060 5060 || covered tcp 5060 5060; then wrn "SIP 5060 مفتوح
 if covered tcp 22 22; then wrn "SSH 22 مفتوح للنت كله — الأحسن تقفله على IP مكتبك أو تستخدم Session Manager"; else ok "SSH مش مفتوح للنت كله"; fi
 covered tcp 3306 3306 && bad "قاعدة البيانات 3306 مفتوحة للنت — اقفلها فورًا"
 
-sec "4) فحص من برّه (زي ما الموظف شايف)"
+fi  # نهاية الجزء اللي محتاج صلاحيات AWS
+[[ -z "${ONLY_OUT:-}" ]] && sec "4) فحص من برّه (زي ما الموظف شايف)"
 code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "https://$IP.sslip.io/calls-app/ping")
 [[ "$code" == 200 ]] && ok "البرنامج بيرد من النت (ping 200)" || bad "البرنامج مابيردش من النت (ping = $code)"
 code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "https://$IP.sslip.io/calls/")
@@ -72,6 +92,7 @@ exp=$(echo | timeout 10 openssl s_client -connect "$IP:443" -servername "$IP.ssl
 if [[ -n "$exp" ]]; then d=$(( ($(date -d "$exp" +%s) - $(date +%s)) / 86400 )); (( d < 15 )) && bad "شهادة الأمان بتخلص بعد $d يوم" || ok "شهادة الأمان سليمة ($d يوم)"; else wrn "مقدرش يقرا شهادة الأمان"; fi
 timeout 5 bash -c "echo > /dev/tcp/$IP/5349" 2>/dev/null && ok "TURN TLS بيرد من النت" || wrn "TURN TLS (5349) مابيردش من برّه — البورت مقفول أو coturn واقف"
 
+if [[ -z "${ONLY_OUT:-}" ]]; then
 sec "5) النسخ الاحتياطية (Snapshots) والقرص"
 VOLS=$(aws ec2 describe-instances --instance-ids "$ID" --query 'Reservations[0].Instances[0].BlockDeviceMappings[].Ebs.VolumeId')
 for v in $VOLS; do
@@ -96,5 +117,6 @@ else
   wrn "Session Manager مش متفعّل على السيرفر — شغّل على السيرفر نفسه: sudo nq-doctor ؛ df -h ؛ free -m"
 fi
 
+fi
 echo
 (( BAD == 0 && WRN == 0 )) && echo "${G}النتيجة: كله تمام${N}" || echo "${Y}النتيجة: $BAD مشكلة · $WRN تنبيه — ابعت الشاشة دي كاملة${N}"
