@@ -210,6 +210,27 @@ cat > /etc/apache2/sites-available/nq-calls.conf <<EOF
   ProxyPass        /calls-app/password http://127.0.0.1:8090/app/password
   ProxyPassReverse /calls-app/password http://127.0.0.1:8090/app/password
 
+  # مسارات Plus (2.7.0): الراوترات موجودة في plus.py بس Apache ماكانش بيحوّلها،
+  # فالتليفون كان بياخد 404 على فحص النت وTURN ورجّع المكالمة والاتصال المتتابع وغيرها.
+  ProxyPass        /calls-app/ping http://127.0.0.1:8090/app/ping
+  ProxyPassReverse /calls-app/ping http://127.0.0.1:8090/app/ping
+  ProxyPass        /calls-app/turn http://127.0.0.1:8090/app/turn
+  ProxyPassReverse /calls-app/turn http://127.0.0.1:8090/app/turn
+  ProxyPass        /calls-app/link http://127.0.0.1:8090/app/link
+  ProxyPassReverse /calls-app/link http://127.0.0.1:8090/app/link
+  ProxyPass        /calls-app/dialer http://127.0.0.1:8090/app/dialer
+  ProxyPassReverse /calls-app/dialer http://127.0.0.1:8090/app/dialer
+  ProxyPass        /calls-app/erp-file http://127.0.0.1:8090/app/erp-file
+  ProxyPassReverse /calls-app/erp-file http://127.0.0.1:8090/app/erp-file
+  ProxyPass        /calls-app/tense http://127.0.0.1:8090/app/tense
+  ProxyPassReverse /calls-app/tense http://127.0.0.1:8090/app/tense
+  ProxyPass        /calls-app/tense/clear http://127.0.0.1:8090/app/tense/clear
+  ProxyPassReverse /calls-app/tense/clear http://127.0.0.1:8090/app/tense/clear
+  ProxyPass        /calls-app/besttime http://127.0.0.1:8090/app/besttime
+  ProxyPassReverse /calls-app/besttime http://127.0.0.1:8090/app/besttime
+  ProxyPass        /calls-app/coach http://127.0.0.1:8090/app/coach
+  ProxyPassReverse /calls-app/coach http://127.0.0.1:8090/app/coach
+
   # التليفون من اللابتوب
   RedirectMatch ^/phone\$ /phone/
   Alias /phone/ $APP/phone/
