@@ -301,8 +301,8 @@ DAY=$(date +%F); DIR=/var/backups/nq/$DAY; ST=/var/lib/nq-calls/backup.json; ERR
 mkdir -p "$DIR"; chmod 700 /var/backups/nq
 DUMP() { mysqldump --single-transaction --databases asterisk asteriskcdrdb "$@" 2>/tmp/nqb.err | gzip > "$DIR/db.sql.gz"; }
 if ! DUMP; then   # لو root مش داخل → بيانات FreePBX
-  U=$(sed -n "s/.*AMPDBUSER'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
-  P=$(sed -n "s/.*AMPDBPASS'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
+  U=$(sed -n "s/.*AMPDBUSER['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null)
+  P=$(sed -n "s/.*AMPDBPASS['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null)
   MYSQL_PWD="$P" DUMP -u"$U" || ERR="قاعدة البيانات: $(head -c 200 /tmp/nqb.err)"
 fi
 tar czf "$DIR/files.tgz" --exclude=/var/lib/nq-calls/models /var/lib/nq-calls /etc/nq-calls /etc/asterisk 2>/dev/null || [[ $? == 1 ]] || ERR="${ERR:+$ERR · }ملفات"
@@ -667,9 +667,10 @@ cat > /usr/local/bin/nq-doctor <<'NQDOC'
 # sudo nq-doctor fix    → يطبّق التصليحات الآمنة (مهلة كتابة الـ WebSocket) — محتاج restart للسنترال بعد ساعات الشغل
 MODE="${1:-show}"; OK="✔"; BAD="✖"; WARN="⚠"
 A() { asterisk -rx "$1" 2>/dev/null; }
-U=$(sed -n "s/.*AMPDBUSER'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
-P=$(sed -n "s/.*AMPDBPASS'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
-SQL() { MYSQL_PWD="$P" mysql -N -u"$U" "$@" 2>/dev/null; }
+U=$(sed -n "s/.*AMPDBUSER['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null)
+P=$(sed -n "s/.*AMPDBPASS['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null)
+# FreePBX 17 بيكتب بيانات الدخول بعلامات تنصيص مزدوجة ("...") — ولو مش لاقيها نجرّب root (sudo) على طول
+SQL() { if [[ -n "$U" ]]; then MYSQL_PWD="$P" mysql -N -u"$U" "$@" 2>/dev/null || mysql -N "$@" 2>/dev/null; else mysql -N "$@" 2>/dev/null; fi; }
 val() { sed -n "s/^ *$1 *: *//p" | head -1 | tr -d '\r'; }
 WST=$(A "pjsip show transports" | awk '/^ *Transport:/ && ($3=="ws"||$3=="wss"){print $2}')
 if [[ "$MODE" == fix ]]; then
@@ -713,7 +714,7 @@ echo; echo "── 2) RTP"
 grep -s -E '^(rtpstart|rtpend|icesupport|stunaddr|strictrtp)' /etc/asterisk/rtp*.conf | sed 's/^/  /'
 echo "  (لازم UDP من rtpstart لـ rtpend مفتوح في Security Group بتاع AWS من أي مكان)"
 echo; echo "── 3) التحويلات (عينة) والتراانكات"
-EPS=$(A "pjsip show endpoints" | awk '/^ Endpoint:/{print $2}' | cut -d/ -f1 | sort -u)
+EPS=$(A "pjsip show endpoints" | awk '/^ Endpoint:/ && $2 !~ /^</{print $2}' | cut -d/ -f1 | sort -u)
 EXT1=$(echo "$EPS" | grep -E '^[0-9]{2,6}$' | head -2); TRK=$(echo "$EPS" | grep -vE '^[0-9]{2,6}$|^dpma|^anonymous' | head -8)
 for e in $EXT1 $TRK; do D=$(A "pjsip show endpoint $e")
   printf '  %-14s rtp_timeout=%s hold=%s timers=%s ice=%s avpf=%s mux=%s direct_media=%s rewrite_contact=%s rtp_symmetric=%s force_rport=%s dtmf=%s\n' "$e" \
@@ -729,9 +730,13 @@ printf '  WebSocket اتقفل/اتقطع:          %s\n' "$(cnt 'websocket.*(cl
 printf '  مكالمات اتقفلت لعدم وجود صوت (RTP): %s\n' "$(cnt 'lack of RTP|RTP Timeout|rtp_timeout')"
 printf '  مشاكل ICE / DTLS:              %s\n' "$(cnt 'ICE.*(fail|timeout)|DTLS.*(fail|error)')"
 printf '  طلبات اتعادت ومحدش رد (Timer):  %s\n' "$(cnt 'Retransmission timeout|Timer B|408 Request Timeout')"
+UP=$(A "core show uptime seconds" | awk '/System uptime/{print $3}')
+[[ -n "$UP" ]] && { S2=$(date -d "-$UP seconds" '+%Y-%m-%d %H:%M'); printf '  من آخر تشغيل للسنترال (%s): WebSocket %s · ICE/DTLS %s\n' "$S2" \
+  "$(awk -v s="[$S2" '$0 >= s' "$L" 2>/dev/null | grep -ciE 'websocket.*(clos|error|timeout|fail)|Unable to write to websocket')" \
+  "$(awk -v s="[$S2" '$0 >= s' "$L" 2>/dev/null | grep -ciE 'ICE.*(fail|timeout)|DTLS.*(fail|error)')"; }
 echo; echo "── 5) المكالمات آخر 24 ساعة (CDR)"
 SQL asteriskcdrdb -e "SELECT disposition, COUNT(*), ROUND(AVG(billsec)), SUM(disposition='ANSWERED' AND billsec<10) FROM cdr WHERE calldate > NOW() - INTERVAL 1 DAY GROUP BY disposition" \
-  | awk 'BEGIN{print "  الحالة          العدد   متوسط المدة  اتردت وقفلت قبل 10ث"}{printf "  %-14s %6s %10ss %12s\n",$1,$2,$3,$4}'
+  | awk -F'\t' 'BEGIN{print "  الحالة          العدد   متوسط المدة  اتردت وقفلت قبل 10ث"}{n++; printf "  %-14s %6s %10ss %12s\n",$1,$2,$3,$4}END{if(!n)print "  ✖ مش قادر يقرا سجل المكالمات (CDR) — ابعت ناتج: sudo mysql -e \"SELECT COUNT(*) FROM asteriskcdrdb.cdr\""}'
 echo; echo "── 6) الحماية (fail2ban)"
 command -v fail2ban-client >/dev/null && fail2ban-client status 2>/dev/null | sed 's/^/  /' | tail -2 || echo "  مش متثبّت"
 echo; echo "لو فيه $BAD: شغّل sudo nq-doctor fix، وابعت التقرير ده كامل للدعم."
@@ -747,9 +752,9 @@ cat > /usr/local/bin/nq-ios <<'NQIOS'
 # sudo nq-ios              -> مين متفعّل + الأجهزة المسجلة + آخر الإشعارات
 set -e
 MODE="${1:-show}"; shift || true
-U=$(sed -n "s/.*AMPDBUSER'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
-P=$(sed -n "s/.*AMPDBPASS'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null)
-N=$(sed -n "s/.*AMPDBNAME'\] *= *'\([^']*\)'.*/\1/p" /etc/freepbx.conf 2>/dev/null); N=${N:-asterisk}
+U=$(sed -n "s/.*AMPDBUSER['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null)
+P=$(sed -n "s/.*AMPDBPASS['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null)
+N=$(sed -n "s/.*AMPDBNAME['\"]\] *= *['\"]\([^'\"]*\)['\"].*/\1/p" /etc/freepbx.conf 2>/dev/null); N=${N:-asterisk}
 SQL() { MYSQL_PWD="$P" mysql -N -u"$U" "$N" -e "$1"; }
 if [[ "$MODE" == show ]]; then
   echo "التحويلات اللي بترن على الآيفون والتطبيق مقفول:"

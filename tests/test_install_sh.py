@@ -12,4 +12,9 @@ ok = r.returncode == 0 and "H=3.89.245.93.sslip.io" in r.stdout
 print("NQ_HOST من غير env:", "OK" if ok else f"✖ وقف ({r.returncode}) {r.stderr[:200]}")
 r2 = subprocess.run(["bash", "-n", str(R / "server/install.sh")], capture_output=True, text=True)
 print("bash -n:", "OK" if r2.returncode == 0 else r2.stderr)
+
+# 4.53: FreePBX 17 بيكتب بيانات قاعدة البيانات بعلامات تنصيص مزدوجة — السكربتات لازم تقرا الشكلين
+_s = (R / "server/install.sh").read_text(encoding="utf-8")
+assert "AMPDBUSER'\\] *= *'\\([^']*\\)'" not in _s, "فيه سكربت لسه بيقرا AMPDBUSER بعلامة ' بس (FreePBX 17 بيستخدم \")"
+print("freepbx.conf quotes: OK")
 sys.exit(1 if bad or not ok or r2.returncode else 0)
