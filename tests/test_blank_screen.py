@@ -56,6 +56,12 @@ need("blank:'شاشة التليفون فضيت" in idx, "اسم الحدث با
 t = re.search(r'label: "إعادة تحميل", click: \(\) => \{(.+?)\} \},\n', main, re.S)
 need(t and "overlay(false)" in t.group(1) and t.group(1).index("callActive") < t.group(1).index("reload()"), "إعادة تحميل من الأيقونة: بترجّع الصفحة، ووقت المكالمة مابتعملش reload")
 
+# ---------- 2.8.5: فشل التحميل بيبطّأ بدل كل 5 ثواني للأبد + التهنيج والشباك مستخبي مش بيتعد
+need("[5, 10, 20, 40, 60][Math.min(failN, 5) - 1] * 1000" in main and "failN === 1 || failN % 20 === 0" in main, "إعادة المحاولة بتبطّأ لحد دقيقة، والتسجيل أول مرة وكل 20")
+need('wc.on("did-finish-load", () => { if (/^https:/.test(wc.getURL())) failN = 0; });' in main, "العداد بيرجع صفر لما صفحة السيرفر تفتح بجد (مش صفحة الخطأ)")
+ph = (R / "app/src/main/assets/phone.html").read_text(encoding="utf-8")
+need("if (gap > 4000 && (!document.hidden || NQPhone.session)) this.add(\"freeze\"" in ph, "التهنيج بيتسجّل بس والشباك ظاهر أو في مكالمة")
+
 # ---------- في Chrome: الشيل بيصلّح الـ overlay لوحده + كود الفحص على صفحة التليفون
 try:
     from playwright.sync_api import sync_playwright

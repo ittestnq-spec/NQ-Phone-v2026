@@ -75,7 +75,7 @@ tok = (R / "desktop/theme/tokens.css").read_text(encoding="utf-8")
 need("var(--n-navy)" in tok and "var(--n-teal)" in tok, "توكينز الألوان لسه مش مستخدمة في tokens.css")
 _all_theme = "".join((R / f).read_text(encoding="utf-8") for f in ["desktop/theme/phone.css", "desktop/theme/dashboard.css", "desktop/theme/phone-desktop.css"])
 need(all(x in _all_theme for x in ["var(--n-pad)", "var(--n-fs-big)", "var(--n-r)"]), "توكينز الحواف/المسافات لسه مش مستخدمة في ملفات الشاشات")
-need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.8.4"') == 1, "النسخة لازم تبقى 2.8.4")
+need((R / "desktop/package.json").read_text(encoding="utf-8").count('"2.8.5"') == 1, "النسخة لازم تبقى 2.8.5")
 # 2.6.6: ممنوع أي قاعدة CSS في الديسكتوب تفرض display على شاشة (#scrXxx) من غير .on — بتخلّيها ظاهرة دايمًا فوق الباقي
 import re as _re
 for _f in (R / "desktop/theme").glob("*.css"):

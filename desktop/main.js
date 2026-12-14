@@ -196,12 +196,17 @@ function mkView(url, kind) {
     if (x && x.protocol === "https:" && x.host === HOST) return;
     e.preventDefault(); safeOpen(u);
   });
+  /* 2.8.5: كانت بتعيد كل 5 ثواني للأبد — لوحة التحكم سجّلت 1124 فشل في يومين (ERR_UNEXPECTED)، وكل محاولة
+     بتحمّل صفحة كاملة في الخلفية وتتقّل الجهاز. دلوقتي: 5 ← 10 ← 20 ← 40 ← 60 ثانية، والتسجيل أول مرة وكل 20 مرة. */
+  let failN = 0;
+  wc.on("did-finish-load", () => { if (/^https:/.test(wc.getURL())) failN = 0; });
   wc.on("did-fail-load", (e, code, desc, u, isMain) => {
     if (!isMain || code === -3) return;
-    diag("load_fail", kind + " " + desc, { code });
+    failN++;
+    if (failN === 1 || failN % 20 === 0) diag("load_fail", kind + " " + desc, { code, n: failN });
     wc.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
       `<html dir="rtl"><body style="font-family:Segoe UI,Tahoma;text-align:center;padding:90px 20px;color:#47516b;background:#f4f6f8"><div style="font-size:52px">📡</div><h2>مش قادر يوصل للسيرفر</h2><p style="opacity:.7">بيحاول تاني لوحده كل 5 ثواني…</p><p style="opacity:.55;font-size:13px">لو المواقع التانية بتفتح عندك عادي، يبقى السيرفر بيتحدّث أو واقف لحظات — مش مشكلة في جهازك</p></body></html>`));
-    setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(url); }, 5000);
+    setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(url); }, [5, 10, 20, 40, 60][Math.min(failN, 5) - 1] * 1000);
   });
   // لو الصفحة وقعت أو علقت: نرجّعها لوحدها من غير ما الموظف يعمل حاجة
   wc.on("render-process-gone", (e, d) => { diag("render_gone", kind + " " + (d && d.reason), { code: (d && d.exitCode) || 0, call: callActive ? 1 : 0 });

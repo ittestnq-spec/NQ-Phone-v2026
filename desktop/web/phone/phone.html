@@ -2442,7 +2442,8 @@ const NQDiag = {
     // الصفحة هنّجت؟ تايمر كل ثانيتين — لو اتأخر أكتر من 4 ثواني يبقى الصفحة كانت واقفة (أو الجهاز نام)
     let last = Date.now();
     setInterval(() => { const n = Date.now(), gap = n - last - 2000; last = n;
-      if (gap > 4000) this.add("freeze", "", { ms: gap, hidden: document.hidden ? 1 : 0, call: NQPhone.session ? 1 : 0 }); }, 2000);
+      // 2.8.5: والشباك مستخبي المتصفح نفسه بيبطّأ التايمرز (مش تهنيج) — 1500 من 1700 «freeze» كانوا كده. بنسجّل بس لو ظاهر أو في مكالمة
+      if (gap > 4000 && (!document.hidden || NQPhone.session)) this.add("freeze", "", { ms: gap, hidden: document.hidden ? 1 : 0, call: NQPhone.session ? 1 : 0 }); }, 2000);
     setInterval(() => this.flush(), 120000);
     setTimeout(() => this.flush(), 20000);
     addEventListener("pagehide", () => this.save());
