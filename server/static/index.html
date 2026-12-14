@@ -338,6 +338,31 @@ html[data-theme=light] .ap-when input,html[data-theme=light] .ap-in{background:#
 .ls-i b{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#19e6c1,#5aa8ff);color:#04101a;display:grid;place-items:center;flex-shrink:0;font-size:13px}
 .hl-pill{border:1px solid var(--border);background:var(--glass,#fff);border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
 .hl-pill.ok{border-color:rgba(30,158,90,.4)}.hl-pill.bad{background:#FCE8E7;color:var(--red);border-color:var(--red);font-weight:700;animation:pulse 1.6s infinite}.hl-pill.warn{background:#FFF1E2;color:var(--orange);border-color:var(--orange)}
+/* ===== 4.58 حالة السيستم: صفحة كاملة (من الإعدادات بس) ===== */
+.hp-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.hp-head h2{margin:0;font-size:22px;color:var(--text)}.hp-head .sp{flex:1}.hp-head .muted{font-size:13px}
+.hp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:18px}
+.hp-k{border:1px solid var(--border);border-radius:14px;padding:13px 15px;background:var(--glass,#fff);border-inline-start:4px solid var(--green)}
+.hp-k.warn{border-inline-start-color:var(--orange)}.hp-k.bad{border-inline-start-color:var(--red)}
+.hp-k .l{font-size:12.5px;color:var(--grey)}.hp-k .v{font-size:21px;font-weight:800;margin:4px 0 2px;color:var(--green)}.hp-k .s{font-size:12px;color:var(--grey);line-height:1.6}
+.hp-k.warn .v{color:var(--orange)}.hp-k.bad .v{color:var(--red)}
+#p-health .card{margin-bottom:16px}
+.hp-al{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;border:1px solid var(--border);margin-bottom:8px;line-height:1.7}
+.hp-al.bad{background:rgba(214,69,65,.08);border-color:rgba(214,69,65,.35)}.hp-al.warn{background:rgba(233,139,42,.08);border-color:rgba(233,139,42,.35)}.hp-al.ok{background:rgba(30,158,90,.07);border-color:rgba(30,158,90,.3)}
+.hp-al .t{font-size:12px;color:var(--grey)}.hp-al code{direction:ltr;unicode-bidi:embed;font-size:12px;word-break:break-all}
+.hp-devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.hp-dev{border:1px solid var(--border);border-radius:12px;padding:12px;line-height:1.8}.hp-dev.bad{border-color:rgba(214,69,65,.5);background:rgba(214,69,65,.06)}
+.hp-dev b{font-size:15px}.hp-dev .n{display:flex;gap:10px;font-size:13px}
+.hp-st{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.hp-st.on{background:rgba(30,158,90,.12);color:var(--green)}.hp-st.off{background:rgba(214,69,65,.12);color:var(--red)}
+.hp-st.unk,.hp-st.na,.hp-st.empty{background:rgba(107,124,123,.12);color:var(--grey)}.hp-st.ev{border:1px dashed currentColor}
+.hp-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.hp-tools .sp{flex:1}
+.hp-tools input{border:1px solid var(--border);border-radius:10px;padding:7px 12px;font:inherit;min-width:220px;background:var(--glass,#fff);color:inherit}
+#p-health td{vertical-align:middle}#p-health td .sub{font-size:11.5px;color:var(--grey)}
+#p-health tr.hp-off td{background:rgba(214,69,65,.06)}
+.hp-sys{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.hp-sys>div{border:1px solid var(--border);border-radius:12px;padding:12px;line-height:1.8}
+.hp-card{border-inline-start:4px solid var(--teal)}
 .hl-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;margin-bottom:8px;border:1px solid var(--border)}
 .hl-row.bad{background:#FCE8E7;border-color:#f3b9b6}.hl-row.warn{background:#FFF1E2;border-color:#f6d2a8}.hl-row.ok{background:#E5F6EC;border-color:#b9e4c9}
 .lv-card{padding:14px 16px}.lv-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -505,7 +530,7 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   <div class="muted" style="color:#cfe7e6">مكالمات المناديب من السنترال</div>
   <div class="sp"></div>
   <div><span class="live-dot"></span> مباشر — آخر تحديث <b id="lastUpd"></b></div>
-  <button class="hl-pill" id="hlPill" onclick="openHealth()" title="حالة السيستم">⏳ بنفحص…</button>
+  <button class="hl-pill" id="hlPill" hidden></button>
   <div id="whoBox">👤 <b id="whoName"></b></div>
   <button class="themebtn" onclick="toggleTheme()" title="فاتح / غامق"><span class="i-dark">🌙</span><span class="i-light">☀️</span></button>
   <button class="logoutbtn" onclick="pwOpen()" title="غيّر كلمة السر">🔑</button>
@@ -918,6 +943,14 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   <div class="note" style="margin-bottom:14px">لما مندوب يحاول يتصل بعميل زميله كلّمه خلال مدة الحماية (من ⚙️ الإعدادات)، التطبيق بينبّهه، ولو أصرّ الطلب بيظهر هنا. <b>موافقة</b> = العميل يتنقل للمندوب الجديد ويتصل على طول، والأول ميقدرش. <b>رفض</b> = يفضل مع الأول، والجديد ميقدرش.</div>
   <div id="cfList"></div>
 </div>
+<div class="page" id="p-health">
+  <div class="hp-head">
+    <button class="btn o sm" onclick="closeHealth()">→ الإعدادات</button>
+    <h2>🩺 حالة السيستم</h2><span class="muted" id="hpChecked"></span><span class="sp"></span>
+    <button class="btn o sm" onclick="loadHealth(true)">⟳ تحديث</button>
+  </div>
+  <div id="hpBody"><div class="muted">بنحمّل…</div></div>
+</div>
 <div class="page" id="p-diag">
   <div class="filters">
     <div class="seg2" id="dgSeg"><button data-d="1" class="on">النهارده</button><button data-d="7">آخر 7 أيام</button><button data-d="30">آخر 30 يوم</button></div>
@@ -950,6 +983,10 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
 </div>
 <div class="page" id="p-set">
   <div class="set-grid">
+    <div class="card set-c hp-card"><h3>🩺 حالة السيستم</h3>
+      <p class="muted">السنترال وأجهزة الشرايح وحالة كل شريحة، والمشاكل المفتوحة واللي اتحلّت، والنسخة الاحتياطية والمساحة والتنبيهات — في صفحة واحدة.</p>
+      <div id="setHlSt" style="font-size:13.5px;font-weight:700"></div>
+      <button class="btn" onclick="openHealth()">افتح حالة السيستم</button></div>
     <div class="card set-c"><h3>👥 الموظفين والفرق والمديرين</h3>
       <p class="muted">في شاشة واحدة: كل تحويلة ورقم خطها واسمها في الـ CRM وفريقها ودخولها للتطبيق، والفرق وقادتها، والمديرين والفرق اللي يشوفوها.</p>
       <button class="btn" onclick="openOrg('emp')">تعديل التحويلات</button></div>
@@ -1115,11 +1152,6 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
     <button class="btn o" onclick="waAdd()">➕ قالب جديد</button>
     <div style="display:flex;gap:10px;align-items:center;margin-top:14px"><button class="btn" onclick="waSave()">💾 حفظ</button><span id="waMsg"></span></div>
     <h4 style="margin:18px 0 6px">📊 اتبعت آخر 7 أيام</h4><div id="waStats" class="muted">—</div>
-  </div>
-</div>
-<div class="modal" id="hlModal" onclick="modalBg(event,this)">
-  <div class="mbox" style="max-width:820px;width:96vw;max-height:90vh;overflow:auto">
-    <h3 style="margin-top:0">🩺 حالة السيستم</h3><div id="hlBody"></div>
   </div>
 </div>
 <div class="modal" id="spyModal" onclick="modalBg(event,this)">
@@ -2336,36 +2368,108 @@ async function makeLessons(){
 let HL=null;
 const agoTxt=iso=>{if(!iso)return'';const m=Math.round((Date.now()-new Date(iso))/6e4);return m<1?'دلوقتي':m<60?`من ${m} دقيقة`:m<1440?`من ${Math.floor(m/60)} ساعة`:`من ${Math.floor(m/1440)} يوم`};
 const waitTxt=m=>m<60?`${m} د`:m<1440?`${Math.floor(m/60)}س ${m%60}د`:`${Math.floor(m/1440)} يوم`;
-async function loadHealth(){
-  try{HL=await (await fetch(API_BASE+'/health',{cache:'no-store'})).json();}catch(e){return}
-  const p=$('hlPill'), bad=HL.alerts.filter(a=>a.level==='bad'), warn=HL.alerts.filter(a=>a.level!=='bad');
-  p.className='hl-pill '+(bad.length?'bad':warn.length?'warn':HL.gateway==='up'?'ok':'warn');
-  p.textContent=bad.length?`🔴 ${bad.length===1?(bad[0].key.startsWith('gateway')?'جهاز شرايح فاصل':'فيه مشكلة'):bad.length+' مشاكل'}`:warn.length?`🟠 ${warn.length} تنبيه`:HL.gateway==='up'?'🟢 السنترال شغال':HL.gateway==='down'?'🔴 أجهزة الشرايح فاصلة':HL.gateway==='partial'?'🔴 جهاز شرايح فاصل':'⚪ مش عارف حالة الأجهزة';
-  if($('hlModal').classList.contains('show'))renderHealth();
+async function loadHealth(manual){
+  try{HL=await (await fetch(API_BASE+'/health',{cache:'no-store'})).json();}catch(e){if(manual)toast('✖ مش قادر يوصل للسيرفر');return}
+  const bad=HL.alerts.filter(a=>a.level==='bad'), warn=HL.alerts.filter(a=>a.level!=='bad');
+  const st=$('setHlSt'); if(st){st.style.color=bad.length?'var(--red)':warn.length?'var(--orange)':'var(--green)';
+    st.textContent=bad.length?`🔴 ${bad.length} ${bad.length===1?'مشكلة محتاجة':'مشاكل محتاجة'} تدخّل`:warn.length?`🟠 ${warn.length} تنبيه`:'🟢 كله شغال';}
+  if($('p-health').classList.contains('active'))renderHealth();
+  if(manual)toast('✔ اتحدّث');
 }
-function openHealth(){renderHealth();$('hlModal').classList.add('show');loadHealth();}
+/* الصفحة من الإعدادات بس: مش في شريط التبويبات ولا فوق */
+function openHealth(){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active')); $('p-health').classList.add('active');
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.p==='set'));
+  window.scrollTo(0,0); renderHealth(); loadHealth();
+}
+function closeHealth(){const t=document.querySelector('.tab[data-p="set"]'); if(t)t.click(); window.scrollTo(0,0);}
+let HPF='all', HPQ='', HPBRIEF=true;
+const hpT=s=>s?`${new Date(s).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}<div class="sub">${agoTxt(s)}</div>`:'<span class="muted">—</span>';
+const hpDur=(a,b)=>{const s=Math.max(0,Math.round((new Date(b)-new Date(a))/1000));return s<60?`${s} ث`:s<3600?`${Math.round(s/60)} د`:s<86400?`${Math.floor(s/3600)}س ${Math.round(s%3600/60)}د`:`${Math.floor(s/86400)} يوم`};
+function hpSims(){
+  const S=HL.sims||{}, EV=HL.simEv||{}, L={}, rows=[], seen=new Set();
+  (HL.lines||[]).forEach(l=>L[String(l.ext)]=l);
+  const nm=e=>{const r=(REPS||[]).find(x=>String(x.id)===String(e));return r?r.name:((L[e]||{}).name||'')};
+  const one=(e,d,i)=>{const x=S[e]||{}, ev=EV[e]||{}, l=L[e]||{}; let st, why='', fc=false;
+    if(!d){st='na';why='مش على جهاز شرايح'}
+    else if(!nm(e)&&!l.line&&!x.state){st='empty';why='مفيش موظف ولا خط على البورت ده'}
+    else if(x.state==='off'){st='off';why=x.reason==='no_network'?'موجودة بس مش مسجلة على الشبكة':x.reason==='not_seen'?'مش باينة في البورت':'الجهاز بلّغ إنها واقفة'}
+    else if(x.state==='on'){st='on';why='الجهاز بلّغ إنها شغالة'}
+    else if(d.status!=='up'){st='off';why='الجهاز نفسه فاصل'}
+    else if((ev.simFails||0)>=3){st='off';why=`آخر ${ev.simFails} مكالمات طالعة فشلت`;fc=true}
+    else if(ev.simOkAt){st='on';why='آخر مكالمة طالعة اتردت '+agoTxt(ev.simOkAt);fc=true}
+    else {st='unk';why='الجهاز ما بلّغش ومفيش مكالمة طالعة اتردت'}
+    return {e,d,i,x,ev,l,st,why,name:nm(e),fromCalls:fc};};
+  (HL.devices||[]).filter(d=>d.status!=='none').forEach(d=>d.exts.forEach((e,i)=>{seen.add(e);rows.push(one(e,d,i))}));
+  Object.keys(L).forEach(e=>{if(!seen.has(e))rows.push(one(e,null,null))});
+  return rows;
+}
 function renderHealth(){
-  if(!HL){$('hlBody').innerHTML='<div class="muted">بنحمّل…</div>';return}
-  const g={up:['ok','🟢 جهاز الشرايح (Dinstar) متصل بالسنترال'],down:['bad','🔴 جهاز الشرايح (Dinstar) فاصل'],unknown:['warn','⚪ مش قادرين نعرف حالة جهاز الشرايح']}[HL.gateway]||['warn','—'];
-  const b=HL.backup||{}, d=HL.disk;
-  let h=HL.alerts.map(a=>`<div class="hl-row ${a.level}"><div>${a.level==='bad'?'🔴':'🟠'}</div><div><b>${esc(a.text)}</b><div class="muted" style="font-size:12px">${agoTxt(a.since)}</div></div></div>`).join('');
-  const devs=(HL.devices||[]).filter(x=>x.status!=='none');
-  if(devs.length)h+=`<div class="hl-row ${devs.every(x=>x.status==='up')?'ok':'bad'}"><div>📟</div><div><b>أجهزة الشرايح (Dinstar)</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${devs.map(x=>`<span class="chip" style="padding:4px 10px;border-radius:999px;background:${x.status==='up'?'#e7f6ec':'#fde8e8'};color:${x.status==='up'?'#17663a':'#a11'}">${x.status==='up'?'🟢':'🔴'} ${esc(x.name)} · ${x.exts[0]}–${x.exts[x.exts.length-1]}</span>`).join('')}</div><div class="muted" style="font-size:12px;margin-top:4px">آخر فحص ${agoTxt(HL.checked)}</div></div></div>`;
-  else h+=`<div class="hl-row ${g[0]}"><div></div><div><b>${g[1]}</b><div class="muted" style="font-size:12px">آخر فحص ${agoTxt(HL.checked)}</div></div></div>`;
-  h+=`<div class="hl-row ${b.at&&b.ok?(b.s3?'ok':'warn'):'warn'}"><div>💾</div><div><b>النسخة الاحتياطية: ${b.at?(b.ok?'آخر نسخة '+agoTxt(b.at)+' ('+esc(b.size||'')+')':'فشلت '+agoTxt(b.at)):'لسه متعملتش'}</b>
-    <div class="muted" style="font-size:12.5px">${b.s3?'بتترفع على '+esc(b.s3)+' مع التسجيلات':'⚠️ النسخة على نفس السيرفر بس — لو السيرفر وقع هتضيع. علشان تترفع على Google Drive: على السيرفر <code>sudo nq-setkey google</code> (أو S3: <code>sudo nq-setkey backup</code>)'}${b.error?'<br>✖ '+esc(b.error):''}</div></div></div>`;
-  if(d)h+=`<div class="hl-row ${d.freeGb<3?'bad':d.pct<15?'warn':'ok'}"><div>🗄️</div><div><b>المساحة الفاضية: ${d.freeGb} جيجا (${d.pct}%)</b></div></div>`;
-  h+=`<div class="hl-row ${HL.telegram?'ok':'warn'}"><div>📨</div><div><b>تنبيهات تليجرام: ${HL.telegram?'شغالة':'مش متظبطة'}</b>${HL.telegram?'':'<div class="muted" style="font-size:12.5px">علشان التنبيهات والملخص اليومي يوصلوا على موبايلك: على السيرفر <code>sudo nq-setkey telegram</code></div>'}</div></div>`;
-  // حالة كل شريحة (من إشعارات الأجهزة): أخضر شغّالة / أحمر مشالة أو واقفة + آخر فصل وآخر رجوع
-  if(devs.length){ const S=HL.sims||{}, nm=e=>{const r=(REPS||[]).find(x=>String(x.id)===String(e));return r?r.name:''};
-    const t=s=>s?`${new Date(s).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})} <span class="muted">(${agoTxt(s)})</span>`:'<span class="muted">—</span>';
-    h+=`<h4 style="margin:14px 0 6px">📶 حالة الشرايح</h4><table class="cb-t"><tr><th>الجهاز</th><th>التحويلة</th><th>الحالة</th><th>آخر مرة فصلت</th><th>آخر مرة رجعت</th></tr>${devs.map(d=>d.exts.map((e,i)=>{const x=S[e]||{}, st=x.state==='off'?'off':x.state==='on'?'on':(d.status==='up'?'?':'off');
-      return `<tr style="${st==='off'?'background:#fde8e8':''}"><td>${esc(d.name)} · بورت ${i}</td><td>${e} <span class="muted">${esc(nm(e))}</span></td>
-      <td>${st==='off'?'<b style="color:#b91c1c">🔴 مشالة / واقفة</b>':st==='on'?'<b style="color:#15803d">🟢 شغّالة</b>':'<span class="muted">⚪ مفيش إشعار لسه</span>'}${x.since&&st!=='?'?`<div class="muted" style="font-size:11px">${agoTxt(x.since)}</div>`:''}</td>
-      <td>${t(x.lastDown)}</td><td>${t(x.lastUp)}</td></tr>`}).join('')).join('')}</table>`;}
-  if(HL.lines.length)h+=`<h4 style="margin:14px 0 6px">📶 الشرايح النهارده</h4><table class="cb-t"><tr><th>الموظف</th><th>الخط</th><th>مكالمات طالعة</th><th>الحد</th></tr>${HL.lines.map(l=>`<tr><td>${esc(l.name)} <span class="muted">(${l.ext})</span></td><td class="ltr">${esc(l.line||'—')}</td><td class="${l.blocked?'wait-bad':l.warn?'wait-mid':''}">${l.used}</td><td>${l.cap||'من غير حد'}</td></tr>`).join('')}</table>`;
-  if(HL.log.length)h+=`<h4 style="margin:14px 0 6px">🕘 مشاكل اتحلّت</h4>${HL.log.map(a=>`<div class="muted" style="font-size:13px;padding:3px 0">✅ ${esc(a.text)} — ${new Date(a.since).toLocaleString('ar-EG')} ← ${new Date(a.until).toLocaleString('ar-EG')}</div>`).join('')}`;
-  $('hlBody').innerHTML=h;
+  const el=$('hpBody'); if(!el)return; if(!HL){el.innerHTML='<div class="muted">بنحمّل…</div>';return}
+  $('hpChecked').textContent='آخر فحص '+agoTxt(HL.checked);
+  const devs=(HL.devices||[]).filter(x=>x.status!=='none'), rows=hpSims(), b=HL.backup||{}, d=HL.disk;
+  const on=rows.filter(r=>r.st==='on').length, off=rows.filter(r=>r.st==='off').length, unk=rows.filter(r=>r.st==='unk').length;
+  const up=devs.filter(x=>x.status==='up').length, bad=HL.alerts.filter(a=>a.level==='bad').length;
+  const k=(cls,l,v,sub)=>`<div class="hp-k ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub||''}</div></div>`;
+  let h=`<div class="hp-kpis">
+    ${k(HL.alerts.length?(bad?'bad':'warn'):'ok','مشاكل مفتوحة',HL.alerts.length||'مفيش',HL.alerts.length?'تحت في «محتاج تدخّل»':'كله شغال')}
+    ${devs.length?k(up===devs.length?'ok':'bad','أجهزة الشرايح',`${up} / ${devs.length}`,up===devs.length?'كلهم متصلين بالسنترال':`${devs.length-up} فاصل`):k(HL.gateway==='up'?'ok':'warn','أجهزة الشرايح',HL.gateway==='up'?'متصل':'—','')}
+    ${k(off?'bad':unk?'warn':'ok','الشرايح',`${on} شغالة`,`${off} واقفة · ${unk} مش معروفة`)}
+    ${k(b.at&&b.ok?(b.s3?'ok':'warn'):'bad','النسخة الاحتياطية',b.at?(b.ok?agoTxt(b.at).replace('من ',''):'فشلت'):'مفيش',b.at&&b.ok?(b.s3?'على '+esc(b.s3):'على السيرفر بس'):'')}
+    ${d?k(d.freeGb<3?'bad':d.pct<15?'warn':'ok','المساحة الفاضية',`${d.freeGb} جيجا`,`${d.pct}% من الهارد`):''}
+    ${k(HL.telegram?'ok':'warn','تنبيهات تليجرام',HL.telegram?'شغالة':'مش متظبطة',HL.telegram?'المشاكل بتوصلك على الموبايل':'')}
+  </div>`;
+  // محتاج تدخّل: التنبيهات المفتوحة + الأجهزة اللي مابتبلّغش
+  const S=HL.sims||{}, silent=devs.filter(x=>x.status==='up'&&!x.exts.some(e=>S[e]&&S[e].state));
+  let al=HL.alerts.slice().sort((a,b)=>(a.level==='bad'?0:1)-(b.level==='bad'?0:1)).map(a=>`<div class="hp-al ${a.level==='bad'?'bad':'warn'}"><div>${a.level==='bad'?'🔴':'🟠'}</div><div><b>${esc(a.text)}</b><div class="t">${agoTxt(a.since)}</div></div></div>`).join('');
+  al+=silent.map(x=>`<div class="hp-al warn"><div>📟</div><div><b>${esc(x.name)} (${x.exts[0]}–${x.exts[x.exts.length-1]}) مش بيبلّغ عن حالة شرايحه</b>
+    <div class="t">الحالة ظاهرة من المكالمات بس، والتنبيه مش هيوصلك أول ما شريحة تقف. حط رابط الأحداث في إعدادات الجهاز (نفس مكان الأجهزة التانية).</div>
+    <div id="gwu-${x.no}" style="margin-top:6px"><button class="btn o sm" onclick="hpGwUrl(${x.no})">اعرض الرابط</button></div></div></div>`).join('');
+  h+=`<div class="card"><h3>⚠️ محتاج تدخّل</h3>${al||'<div class="hp-al ok"><div>✅</div><div><b>مفيش حاجة محتاجة تدخّل دلوقتي</b></div></div>'}</div>`;
+  // الأجهزة
+  if(devs.length)h+=`<div class="card"><h3>📟 أجهزة الشرايح (Dinstar)</h3><div class="hp-devs">${devs.map(x=>{const r=rows.filter(y=>y.d===x), o=r.filter(y=>y.st==='on').length, f=r.filter(y=>y.st==='off').length, u=r.filter(y=>y.st==='unk').length, z=r.filter(y=>y.st==='empty').length, rep=x.exts.some(e=>S[e]&&S[e].state);
+    return `<div class="hp-dev ${x.status==='up'?'':'bad'}"><b>${esc(x.name)}</b> <span class="hp-st ${x.status==='up'?'on':'off'}">${x.status==='up'?'متصل':'فاصل'}</span>
+      <div class="muted" style="font-size:12.5px">تحويلات ${x.exts[0]}–${x.exts[x.exts.length-1]} · ${x.exts.length} بورت</div>
+      <div class="n"><span title="شغالة">🟢 ${o}</span><span title="واقفة">🔴 ${f}</span><span title="مش معروفة">⚪ ${u}</span>${z?`<span class="muted" title="بورتات فاضية">◌ ${z} فاضي</span>`:''}</div>
+      <div style="font-size:12px;color:${rep?'var(--green)':'var(--orange)'}">${rep?'✔ بيبلّغ عن الشرايح':'✖ مش بيبلّغ عن الشرايح'}</div></div>`}).join('')}</div></div>`;
+  // الشرايح
+  const cnt={all:rows.filter(r=>r.st!=='empty').length,off,unk,on,empty:rows.filter(r=>r.st==='empty').length};
+  const q=HPQ.trim(), list=rows.filter(r=>(HPF==='all'?r.st!=='empty':r.st===HPF)&&(!q||[r.e,r.name,r.l.line].join(' ').includes(q)))
+    .sort((a,b)=>({off:0,unk:1,on:2,na:3,empty:4}[a.st]-{off:0,unk:1,on:2,na:3,empty:4}[b.st])||String(a.e).localeCompare(String(b.e),'en',{numeric:true}));
+  const lbl={on:'🟢 شغّالة',off:'🔴 واقفة',unk:'⚪ مش معروفة',na:'—',empty:'بورت فاضي'};
+  h+=`<div class="card"><h3>📶 الشرايح</h3>
+    <div class="hp-tools"><div class="seg2" id="hpSeg">${[['all','الكل'],['off','واقفة'],['unk','مش معروفة'],['on','شغالة']].concat(cnt.empty?[['empty','بورتات فاضية']]:[]).map(([v,t])=>`<button data-f="${v}" class="${HPF===v?'on':''}">${t} (${cnt[v]})</button>`).join('')}</div>
+      <span class="sp"></span><input id="hpQ" placeholder="🔍 اسم الموظف أو التحويلة أو الرقم" value="${esc(HPQ)}"></div>
+    <div class="tw"><table><tr><th>الجهاز</th><th>الموظف</th><th>الخط</th><th>الحالة</th><th>آخر مرة وقفت</th><th>آخر مرة رجعت</th><th>مكالمات طالعة النهارده</th></tr>
+    ${list.map(r=>`<tr class="${r.st==='off'?'hp-off':''}"><td>${r.d?`${esc(r.d.name)} · بورت ${r.i}`:'<span class="muted">—</span>'}</td>
+      <td><b>${esc(r.name||'—')}</b><div class="sub">تحويلة ${esc(r.e)}</div></td><td class="ltr">${esc(r.l.line||'—')}</td>
+      <td><span class="hp-st ${r.st}${r.fromCalls?' ev':''}">${lbl[r.st]}</span><div class="sub">${esc(r.why)}${r.fromCalls?' (من المكالمات)':''}</div></td>
+      <td>${hpT(r.x.lastDown)}</td><td>${hpT(r.x.lastUp)}</td>
+      <td>${r.l.used!=null?`<b class="${r.l.blocked?'wait-bad':r.l.warn?'wait-mid':''}">${r.l.used}</b>${r.l.cap?` / ${r.l.cap}`:''}`:'<span class="muted">—</span>'}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">مفيش شرايح بالفلتر ده</td></tr>'}</table></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">«من المكالمات» = الجهاز ما بلّغش، فالحالة من مكالمات الموظف الطالعة امبارح والنهارده (اتردت = شغالة · 3 فشل ورا بعض = واقفة).</div></div>`;
+  // اللي اتحلّ
+  const log=HL.log||[], brief=log.filter(a=>a.until&&(new Date(a.until)-new Date(a.since))<60000), shown=HPBRIEF?log.filter(a=>!brief.includes(a)):log;
+  h+=`<div class="card"><h3>🕘 مشاكل اتحلّت <span class="sp"></span>${brief.length?`<label style="font-size:12.5px;font-weight:400;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="hpBrief" ${HPBRIEF?'checked':''}> اخفي اللي اتحلّ في أقل من دقيقة (${brief.length})</label>`:''}</h3>
+    ${shown.length?`<div class="tw"><table><tr><th>المشكلة</th><th>بدأت</th><th>اتحلّت</th><th>المدة</th></tr>${shown.map(a=>`<tr><td>${esc(a.text)}</td><td>${hpT(a.since)}</td><td>${hpT(a.until)}</td><td>${a.until?hpDur(a.since,a.until):'—'}</td></tr>`).join('')}</table></div>`:'<div class="muted">مفيش</div>'}
+    ${brief.length&&HPBRIEF?`<div class="muted" style="font-size:12px;margin-top:8px">${brief.length} مشكلة اتحلّت في ثواني — غالبًا الشريحة فصلت من الشبكة لحظة ورجعت لوحدها. لو بتتكرر كتير على نفس الشريحة يبقى إشارتها ضعيفة في مكان الجهاز.</div>`:''}</div>`;
+  // السيرفر
+  h+=`<div class="card"><h3>🖥️ السيرفر</h3><div class="hp-sys">
+    <div><b>💾 النسخة الاحتياطية</b><br>${b.at?(b.ok?`آخر نسخة ${agoTxt(b.at)}${b.size?' · '+esc(b.size):''}`:`<span style="color:var(--red)">فشلت ${agoTxt(b.at)}</span>`):'لسه متعملتش'}
+      <div class="muted" style="font-size:12.5px">${b.s3?'بتترفع على '+esc(b.s3)+' مع التسجيلات':'⚠️ على نفس السيرفر بس — لو السيرفر وقع هتضيع. للرفع على Google Drive: على السيرفر <code>sudo nq-setkey google</code>'}${b.error?'<br>✖ '+esc(b.error):''}</div></div>
+    <div><b>🗄️ المساحة</b><br>${d?`${d.freeGb} جيجا فاضية (${d.pct}%)`:'—'}<div class="muted" style="font-size:12.5px">${d&&d.pct<15?'⚠️ قربت تخلص — امسح تسجيلات قديمة أو كبّر الهارد':'كفاية'}</div></div>
+    <div><b>📨 تنبيهات تليجرام</b><br>${HL.telegram?'شغالة':'<span style="color:var(--orange)">مش متظبطة</span>'}<div class="muted" style="font-size:12.5px">${HL.telegram?'أي مشكلة بتوصلك على الموبايل أول ما تحصل':'علشان التنبيهات توصلك: على السيرفر <code>sudo nq-setkey telegram</code>'}</div></div>
+  </div></div>`;
+  el.innerHTML=h;
+  el.querySelectorAll('#hpSeg button').forEach(x=>x.onclick=()=>{HPF=x.dataset.f;renderHealth()});
+  const qi=$('hpQ'); if(qi)qi.oninput=()=>{HPQ=qi.value;clearTimeout(qi._t);qi._t=setTimeout(()=>{const p=qi.selectionStart;renderHealth();const n=$('hpQ');n.focus();n.setSelectionRange(p,p)},250)};
+  const bx=$('hpBrief'); if(bx)bx.onchange=()=>{HPBRIEF=bx.checked;renderHealth()};
+}
+async function hpGwUrl(no){
+  const box=$('gwu-'+no);
+  try{const j=await (await fetch(API_BASE+'/ops/gw-events',{cache:'no-store'})).json(); const u=(j.urls||[]).find(x=>String(x.url).includes('d='+no+'&'));
+    if(!u)throw new Error('مش لاقي الرابط');
+    box.innerHTML=`<code>${esc(u.url)}</code> <button class="btn o sm" onclick="navigator.clipboard&&navigator.clipboard.writeText('${jsq(u.url)}');this.textContent='✔ اتنسخ'">نسخ</button>
+      <div class="t">لو الجهاز مابيقبلش https، غيّر أول الرابط لـ http.</div>`;}catch(e){box.innerHTML=`<span style="color:var(--red)">✖ ${esc(e.message)}</span>`}
 }
 loadHealth(); setInterval(()=>{if(document.visibilityState==='visible')loadHealth()},60000);
 

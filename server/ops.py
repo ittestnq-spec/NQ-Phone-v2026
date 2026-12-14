@@ -877,10 +877,24 @@ def health():
     g = STATE.get("gateways") or {}
     return {"gateway": STATE["gateway"], "gatewayAt": STATE["gatewayAt"], "checked": STATE["checked"],
             "devices": [{**d, "status": g.get(d["trunk"], "none")} for d in devices()],
-            "alerts": list(a["open"].values()), "log": a["log"][:15], "backup": backup_info(),
-            "sims": _jload("sim_state.json", {}),
+            "alerts": list(a["open"].values()), "log": a["log"][:60], "backup": backup_info(),
+            "sims": _jload("sim_state.json", {}), "simEv": _sim_ev_all(),
             "telegram": tg_ready(), "lines": sorted(lines_today().values(), key=lambda x: -x["used"]),
             "disk": _disk()}
+
+
+def _sim_ev_all() -> dict:
+    """4.58: دليل المكالمات لكل تحويلة على جهاز شرايح (لصفحة حالة السيستم) — للأجهزة اللي مابتبلّغش"""
+    out = {}
+    try:
+        for d in devices():
+            for e in d["exts"]:
+                ev = sim_evidence(e)
+                if ev and (ev.get("simOkAt") or ev.get("simFails")):
+                    out[e] = ev
+    except Exception:  # noqa: BLE001
+        pass
+    return out
 
 
 def _disk():
