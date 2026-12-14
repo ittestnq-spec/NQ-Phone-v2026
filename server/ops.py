@@ -336,6 +336,29 @@ def gateway_for(ext) -> str:
     return g.get(d["trunk"], STATE["gateway"]) if d else STATE["gateway"]
 
 
+def sim_evidence(ext) -> dict:
+    """4.55: حالة الشريحة من مكالمات الموظف نفسها (امبارح + النهارده) — للأجهزة اللي مابتبلّغش.
+    كل تحويلة بتطلع من بورت ثابت، فمكالمة طالعة اتردت = الشريحة شغالة ساعتها.
+    simOkAt = آخر مكالمة طالعة اتردت · simFails = مكالمات طالعة فشلت (FAILED) بعدها ورا بعض.
+    المكالمات الجاية مش بتتحسب: ممكن تكون جت على شريحة زميل واتحولت."""
+    ext = str(ext)
+    d = now().date()
+    try:
+        rows = [c for c in calls_c(d - dt.timedelta(days=1), d)
+                if str(c.get("ext")) == ext and c.get("dir") == "out" and c.get("source") != "sim"]
+    except Exception:  # noqa: BLE001 — السنترال مش بيرد: من غير دليل
+        return {}
+    rows.sort(key=lambda c: str(c.get("time") or ""), reverse=True)
+    ok, fails = None, 0
+    for c in rows:
+        if c.get("status") == "تم الرد":
+            ok = c.get("time")
+            break
+        if c.get("disp") == "FAILED":
+            fails += 1
+    return {"simOkAt": ok, "simFails": fails}
+
+
 def ext_online() -> dict:
     """التحويلات المتسجلة دلوقتي (تليفون مفتوح) → {ext: True}"""
     out = asterisk("pjsip show contacts") or ""
@@ -1042,6 +1065,7 @@ async def app_inbox(request: Request):
               "deviceUp": gateway_for(ext) == "up",
               "simState": _ss.get("state"), "simSince": _ss.get("since"), "simLastDown": _ss.get("lastDown"),
               "simReason": _ss.get("reason"),
+              **(sim_evidence(ext) if CTX["lines"]().get(ext) else {}),
               **(CTX.get("sims", lambda: {})().get(ext) or {})}
         return JSONResponse({"gateway": gateway_for(ext), "me": me, "line": ln, "waUnread": wa_unread,
                              "callbacks": [c for c in callbacks() if c["ext"] == ext],

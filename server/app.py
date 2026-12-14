@@ -821,7 +821,7 @@ def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
         t = main["calldate"].replace(tzinfo=SERVER_TZ).astimezone(dt.timezone.utc)
         out.append(dict(
             id=main["uniqueid"], time=t.isoformat(), ext=ext, dir="in" if inbound else "out",
-            status=status, talkSec=int(main["billsec"] or 0),
+            status=status, disp=main["disposition"] or "", talkSec=int(main["billsec"] or 0),
             ringSec=max(0, int(main["duration"] or 0) - int(main["billsec"] or 0)),
             number=caller_number(main) if inbound else strip_prefix(main["dst"] or "", ext),
             customer=None,
