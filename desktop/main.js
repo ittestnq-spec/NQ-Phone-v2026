@@ -148,16 +148,18 @@ app.whenReady().then(() => {
   const kick = () => [phoneV, dashV].forEach(v => { try { if (v && !v.webContents.isDestroyed()) v.webContents.executeJavaScript("try{window.dispatchEvent(new Event('online'));if(window.NQPhone&&NQPhone.ua&&!NQPhone.ua.isConnected())NQPhone.ua.start();}catch(e){}"); } catch (e) {} });
   try {
     powerMonitor.on("suspend", () => diag("sleep"));
-    powerMonitor.on("resume", () => { diag("wake"); setTimeout(kick, 3000); });
+    powerMonitor.on("resume", () => { diag("wake"); setTimeout(kick, 3000); setTimeout(repaint, 2000); });
     powerMonitor.on("lock-screen", () => writeLog({ t: new Date().toISOString(), k: "lock" }));
-    powerMonitor.on("unlock-screen", () => { writeLog({ t: new Date().toISOString(), k: "unlock" }); setTimeout(kick, 1500); });
+    powerMonitor.on("unlock-screen", () => { writeLog({ t: new Date().toISOString(), k: "unlock" }); setTimeout(kick, 1500); setTimeout(repaint, 1500); });
   } catch (e) {}
   setInterval(kick, 60000);
   setInterval(stuckCallCheck, 10000);
+  setInterval(blankCheck, 20000);
   // كارت الشاشة / خدمة الصوت وقعت
   let gpuFalls = 0;
   app.on("child-process-gone", (e, d) => { if (!d || d.reason === "clean-exit") return;
     diag(d.type === "GPU" ? "gpu_gone" : "render_gone", d.type + " " + d.reason, { code: d.exitCode || 0, noGpu: NO_GPU ? 1 : 0 });
+    if (d.type === "GPU") { setTimeout(repaint, 1500); setTimeout(repaint, 4000); }
     if (d.type === "GPU" && !NO_GPU && ++gpuFalls >= 2 && !readCfg().noGpu) {
       writeCfg({ noGpu: true }); diag("main_err", "GPU crashed twice → compatibility mode next start");
       try { new Notification({ title: "NQ Phone", body: "كارت الشاشة وقع أكتر من مرة — البرنامج هيشتغل في وضع التوافق من المرة الجاية عشان مايهنّجش." }).show(); } catch (z) {}
@@ -232,9 +234,40 @@ function layout() {
   [phoneV, dashV].forEach(v => v && v.setBounds(r));
   applyOverlay();
 }
+let ovlOn = false;
 function overlay(on) {
+  ovlOn = !!on;
   if (on) { [phoneV, dashV].forEach(v => v && v.setVisible(false)); }
   else { if (phoneV) phoneV.setVisible(section === "phone"); if (dashV) dashV.setVisible(section === "dash"); }
+}
+/* 2.8.4 الشاشة البيضا: بعد ما الشباك يستخبى في الأيقونة ويرجع (أو يتصغّر، أو الجهاز يصحى من السكون،
+   أو كارت الشاشة يقع) صفحة التليفون ساعات بتفضل بيضا لحد ما حاجة ترسمها من جديد — والقايمة الجانبية
+   بتبان عادي لأنها بتترسم مع حركة الماوس. هنا بنرجّع المقاس والظهور ونطلب رسم كامل. مابيلمسش المكالمة. */
+let repaintAt = 0;
+function repaint() {
+  if (!win || win.isDestroyed()) return;
+  const n = Date.now(); if (n - repaintAt < 800) return; repaintAt = n;
+  try { layout(); if (!ovlOn) { if (phoneV) phoneV.setVisible(section === "phone"); if (dashV) dashV.setVisible(section === "dash" && !focusMode); } } catch (e) {}
+  [phoneV, dashV].forEach(v => { try { if (v && !v.webContents.isDestroyed()) v.webContents.invalidate(); } catch (e) {} });
+}
+/* 2.8.4: صفحة التليفون فاضية (مفيش ولا شاشة ظاهرة فيها) مرتين ورا بعض (40 ثانية) — نصلحها لوحدها.
+   وقت مكالمة أو رنة مفيش reload أبدًا: بنرجّع شاشة المكالمة بس. */
+let blankN = 0;
+function blankCheck() {
+  const wc = phoneV && phoneV.webContents;
+  if (!win || win.isDestroyed() || !wc || wc.isDestroyed() || wc.isLoading() || wc._nqHung) return;
+  if (!win.isVisible() || win.isMinimized() || section !== "phone" || ovlOn) { blankN = 0; return; }
+  if (!/^https:/.test(wc.getURL())) return;   // صفحة «مش قادر يوصل للسيرفر» بتعيد المحاولة لوحدها
+  let late = false; const to = setTimeout(() => { late = true; }, 5000);
+  wc.executeJavaScript(`(function(){try{var s=document.querySelector(".screen.on");return !!(s&&s.getBoundingClientRect().height>40)}catch(e){return false}})()`).then(ok => {
+    clearTimeout(to); if (late || wc.isDestroyed()) return;
+    if (ok) { blankN = 0; return; }
+    if (++blankN < 2) { repaint(); return; }
+    blankN = 0;
+    if (callActive || ringNum) { diag("blank", "phone page empty in call → call screen", { call: 1 });
+      wc.executeJavaScript("try{show(NQPhone.direction==='in'&&!NQPhone.callStart?'scrIncoming':'scrCall')}catch(e){}").catch(() => {}); return; }
+    diag("blank", "phone page empty → reload"); wc.reload();
+  }).catch(() => {});
 }
 function hotkeys(wc) {
   wc.on("before-input-event", (e, i) => {
@@ -400,6 +433,8 @@ function createWin() {
   win.webContents.on("render-process-gone", (e, d) => { diag("render_gone", "shell " + (d && d.reason)); setTimeout(() => { try { win.webContents.reload(); } catch (z) {} }, 800); });
   phoneV = mkView(PHONE_URL, "phone"); dashV = mkView(DASH_URL, "dash");
   win.on("resize", layout); win.on("maximize", layout); win.on("unmaximize", layout);
+  // 2.8.4: بعد الرجوع من الأيقونة / التصغير / الرجوع للشباك — رسم من جديد عشان الصفحة ماتفضلش بيضا
+  ["show", "restore", "focus"].forEach(ev => win.on(ev, () => setTimeout(repaint, 150)));
   setWinSize(winSize, false); applyZoom(); setDensity(density, false);
   win.webContents.on("did-finish-load", () => { setSection(section); setTheme(theme); applyZoom(); setDensity(density, false); layout(); send("shell:cfg", { phone: PHONE_URL, dash: DASH_URL, version: app.getVersion() }); send("shell:size", winSize); send("shell:zoom", zoom); send("shell:density", density); send("shell:font", font); });
   win.on("close", (e) => {
@@ -417,7 +452,9 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "افتح NQ Phone", click: () => { setSection("phone"); showWin(); } },
     { label: "افتح لوحة التحكم", click: () => { setSection("dash"); showWin(); } },
-    { label: "إعادة تحميل", click: () => { phoneV && phoneV.webContents.reload(); dashV && dashV.webContents.reload(); } },
+    { label: "إعادة تحميل", click: () => { overlay(false); showWin(); repaintAt = 0; repaint();
+      if (callActive) { try { new Notification({ title: "NQ Phone", body: "فيه مكالمة شغالة — رجّعت الشاشة من غير إعادة تحميل عشان المكالمة ماتتقطعش." }).show(); } catch (e) {} return; }
+      diag("reload", "tray reload"); phoneV && phoneV.webContents.reload(); dashV && dashV.webContents.reload(); } },
     { type: "separator" },
     { label: "📣 بلّغ عن مشكلة", click: () => { setSection("phone"); showWin(); try { phoneV.webContents.executeJavaScript("try{NQDiag.openReport()}catch(e){}"); } catch (e) {} } },
     { label: "⬇️ دوّر على تحديث", click: () => { showWin(); checkUpdate(true); } },

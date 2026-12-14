@@ -28,11 +28,11 @@ KINDS = {
     "start", "reg", "unreg", "reg_fail", "ws_down", "ws_up", "call", "call_bad", "ice_fail", "ice_drop",
     "js_err", "freeze", "net_on", "net_off", "mic_err", "report", "sleep", "wake",
     "render_gone", "unresponsive", "responsive", "gpu_gone", "load_fail", "main_err", "mem_high", "reload",
-    "ring_ui", "netcheck", "reconnect", "tense",
+    "ring_ui", "netcheck", "reconnect", "tense", "blank",
 }
 # اللي بيتعد «مشكلة» في الملخص
 PROBLEM = {"reg_fail", "ws_down", "call_bad", "ice_fail", "js_err", "freeze", "net_off", "mic_err",
-           "render_gone", "unresponsive", "gpu_gone", "load_fail", "main_err", "mem_high"}
+           "render_gone", "unresponsive", "gpu_gone", "load_fail", "main_err", "mem_high", "blank"}
 HDR = {"Access-Control-Allow-Origin": "*"}
 
 
@@ -202,7 +202,7 @@ def diag_summary(days: int = 1):
         problems = sum(v for k, v in c.items() if k in PROBLEM)
         # درجة بسيطة: كل ما تقل كل ما الجهاز يحتاج متابعة
         score = 100 - min(100, c.get("ws_down", 0) * 3 + c.get("reg_fail", 0) * 5 + c.get("freeze", 0) * 2
-                          + c.get("unresponsive", 0) * 8 + c.get("render_gone", 0) * 10 + c.get("gpu_gone", 0) * 6
+                          + c.get("unresponsive", 0) * 8 + c.get("render_gone", 0) * 10 + c.get("gpu_gone", 0) * 6 + c.get("blank", 0) * 6
                           + c.get("js_err", 0) + x["bad"] * 4 + c.get("ice_fail", 0) * 6 + c.get("mic_err", 0) * 6
                           + (max(0, 3.6 - mos) * 30 if mos is not None else 0))
         rows.append({"ext": x["ext"], "name": x["name"], "last": x["last"],

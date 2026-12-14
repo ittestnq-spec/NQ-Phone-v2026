@@ -18,6 +18,11 @@ const DICON = {dash:'layout',log:'list',cb:'missed',wai:'chat',report:'printer',
 const clean = s => (s || '').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/gu, '').replace(/[▾▴]/g, '').trim();
 let ph = { screen: 'scrDial', badges: {}, waHidden: true }, ds = { groups: [], locked: true }, section = 'phone', dashSeen = false;
 const $ = id => document.getElementById(id);
+/* 2.8.4 الشاشة الفاضية: القوايم بتخبّي صفحة التليفون واللوحة عشان تبان فوقهم (overlay).
+   لو كل القوايم اتقفلت والإخفاء لسه شغال (حاجة فوّتت القفل) — نرجّع الصفحة لوحدها بدل ما الموظف يشوف شاشة فاضية. */
+let ovl = false;
+const ov = o => { ovl = !!o; nqShell.overlay(!!o); };
+setInterval(() => { if (ovl && ['pal', 'helpModal', 'viewMenu', 'usrMenu'].every(id => { const e = $(id); return !e || e.hidden; })) ov(false); }, 1500);
 const SCR2NAV = { scrIncoming: 'scrDial', scrCall: 'scrDial', scrNote: 'scrDial', scrInbox: 'scrDial', scrTodo: 'scrDial', scrEng: 'scrChats', scrChat: 'scrChats' };
 
 function render() {
@@ -71,8 +76,8 @@ $('healthChip').onclick = () => nqShell.click('dash', '#hlPill');
 const segSet = (id, v) => { document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); };
 /* 2.8.1: التليفون واللوحة شغالين في طبقة فوق الشيل، فأي قايمة بتنزل تحت الشريط كانت بتتفتح وراهم ومش باينة.
    وقت ما القايمة مفتوحة بنخفي الطبقة دي (زي البحث Ctrl+K بالظبط) ونرجّعها أول ما تتقفل. المكالمة مابتتأثرش. */
-const vmClose = () => { const m = $('viewMenu'); if (m.hidden) return; m.hidden = true; $('viewBtn').classList.remove('on'); if ($('pal').hidden && $('helpModal').hidden) nqShell.overlay(false); };
-const vmOpen = () => { $('usrMenu').hidden = true; $('viewMenu').hidden = false; $('viewBtn').classList.add('on'); nqShell.overlay(true); };
+const vmClose = () => { const m = $('viewMenu'); if (m.hidden) return; m.hidden = true; $('viewBtn').classList.remove('on'); if ($('pal').hidden && $('helpModal').hidden) ov(false); };
+const vmOpen = () => { $('usrMenu').hidden = true; $('viewMenu').hidden = false; $('viewBtn').classList.add('on'); ov(true); };
 $('viewBtn').onclick = e => { e.stopPropagation(); $('viewMenu').hidden ? vmOpen() : vmClose(); };
 $('viewMenu').addEventListener('click', e => e.stopPropagation());
 document.addEventListener('keydown', e => { if (e.key === 'Escape') vmClose(); });
@@ -122,16 +127,16 @@ try { nqShell.onFocus(on => {
   else { const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256, top: 64 }); }
 }); } catch (e) {}
 /* الشكل 1 (v2.6.1): قائمة الاختصارات (؟) */
-function openHelp() { $('helpModal').hidden = false; nqShell.overlay(true); }
-function closeHelp() { if ($('helpModal').hidden) return; $('helpModal').hidden = true; if ($('pal').hidden && $('viewMenu').hidden) nqShell.overlay(false); }
+function openHelp() { $('helpModal').hidden = false; ov(true); }
+function closeHelp() { if ($('helpModal').hidden) return; $('helpModal').hidden = true; if ($('pal').hidden && $('viewMenu').hidden) ov(false); }
 $('helpBtn').onclick = () => { $('viewMenu').hidden = true; $('viewBtn').classList.remove('on'); openHelp(); };
 $('helpClose').onclick = closeHelp;
 $('helpModal').addEventListener('mousedown', e => { if (e.target.id === 'helpModal') closeHelp(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('helpModal').hidden) closeHelp(); });
 window.addEventListener('resize', checkAutoMini);
 $('themeBtn').onclick = () => nqShell.theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-$('usrBtn').onclick = e => { e.stopPropagation(); const m = $('usrMenu'); m.hidden = !m.hidden; nqShell.overlay(!m.hidden); };
-document.addEventListener('click', () => { if (!$('usrMenu').hidden) { $('usrMenu').hidden = true; if ($('viewMenu').hidden) nqShell.overlay(false); } vmClose(); });
+$('usrBtn').onclick = e => { e.stopPropagation(); const m = $('usrMenu'); m.hidden = !m.hidden; ov(!m.hidden); };
+document.addEventListener('click', () => { if (!$('usrMenu').hidden) { $('usrMenu').hidden = true; if ($('viewMenu').hidden) ov(false); } vmClose(); });
 $('dashOut').onclick = () => nqShell.dashLogout();
 $('collapse').onclick = () => { autoMini = false; document.body.classList.toggle('mini'); const mini = document.body.classList.contains('mini'); nqShell.layout({ side: mini ? 76 : 256 }); try { localStorage.setItem('nq_mini', mini ? '1' : '') } catch (e) {} };
 try { if (localStorage.getItem('nq_mini')) { document.body.classList.add('mini'); nqShell.layout({ side: 76, top: 64 }); } else nqShell.layout({ side: 256, top: 64 }); } catch (e) { nqShell.layout({ side: 256, top: 64 }); }
@@ -155,8 +160,8 @@ function palBuild() {
   palSel = 0; palDraw();
 }
 function palDraw() { $('palList').innerHTML = palItems.map((i, n) => `<button class="pi ${n === palSel ? 'sel' : ''} ${i.dial ? 'dialx' : ''}" data-n="${n}">${ic(i.icon)}<span>${i.lb}</span><small>${i.sub}</small></button>`).join('') || '<div style="padding:22px;text-align:center;color:var(--mu)">مفيش نتيجة</div>'; }
-function palOpen() { $('pal').hidden = false; nqShell.overlay(true); $('palIn').value = ''; palBuild(); setTimeout(() => $('palIn').focus(), 30); }
-function palClose() { $('pal').hidden = true; nqShell.overlay(false); }
+function palOpen() { $('pal').hidden = false; ov(true); $('palIn').value = ''; palBuild(); setTimeout(() => $('palIn').focus(), 30); }
+function palClose() { $('pal').hidden = true; ov(false); }
 function palGo(i) { if (!i) return; palClose(); if (i.help) { openHelp(); return; } if (i.dial) { section = 'phone'; nqShell.dial(i.dial); } else { section = i.v; nqShell.nav(i.v, i.id); } render(); }
 $('palIn').addEventListener('input', palBuild);
 $('palIn').addEventListener('keydown', e => { if (e.key === 'ArrowDown') { palSel = Math.min(palItems.length - 1, palSel + 1); palDraw(); e.preventDefault(); } else if (e.key === 'ArrowUp') { palSel = Math.max(0, palSel - 1); palDraw(); e.preventDefault(); } else if (e.key === 'Enter') palGo(palItems[palSel]); else if (e.key === 'Escape') palClose(); });
