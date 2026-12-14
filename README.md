@@ -1,13 +1,5 @@
-> 📦 **الريبو:** https://github.com/ittestnq-spec/NQ-Phone-v2026 — السيرفر (`server/`) والأندرويد (`app/`) والويندوز (`desktop/`) والأيفون (`ios/`، `flutter/`) في مكان واحد.
-> 🔄 **كل التحديثات من الريبو ده بس** (السيرفر، والأندرويد، والويندوز، والمتصفح) ← [تحديث-البرنامج.md](تحديث-البرنامج.md)
-> 📝 آخر التعديلات: [CHANGES-2026-11-30-fixes.md](CHANGES-2026-11-30-fixes.md) (إصلاحات المراجعة) و[CHANGES-2026-11-29-diag.md](CHANGES-2026-11-29-diag.md) (صحة الأجهزة) و[CHANGES-2026-11-29-unified.md](CHANGES-2026-11-29-unified.md) — وطريقة التحديث: [تحديث-البرنامج.md](تحديث-البرنامج.md)
 
-> 🛠 **للمبرمجين:** إزاي تشغّل المشروع على جهازك وتطوّر فيه ← [DEVELOPMENT.md](DEVELOPMENT.md)
-
-# NQ Phone (Android)
-
-تطبيق تليفون للسنترال بيفضل متصل والموبايل مقفول، ولما تيجي مكالمة بينوّر الشاشة ويرن.
-
+# NQ Phone 
 ## بناء الـ APK من غير أي برامج (GitHub)
 1. اعمل Repository جديد (Private) على github.com وارفع فيه كل ملفات الفولدر ده.
 2. افتح تبويب **Actions** ← هتلاقي "Build APK" شغّال لوحده (أو اضغط **Run workflow**).
@@ -22,5 +14,3 @@
 3. اكتب رقم التحويلة والباسورد مرة واحدة، والتطبيق هيفتكرهم.
 4. في سامسونج: Settings ← Battery ← Background usage limits ← Never sleeping apps ← ضيف **NQ Phone**.
 5. متقفلش التطبيق من قايمة التطبيقات المفتوحة (Swipe). زرار الرجوع بيصغّره بس.
-
-إعدادات السيرفر في `app/src/main/assets/phone.html` (CONFIG في أول الـ script).
