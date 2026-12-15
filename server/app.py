@@ -1518,6 +1518,12 @@ app.include_router(VOIP.router)
 VOIP.CTX.update(dir=DATA_DIR, check_ext=lambda e, p: check_ext_password(e, p))
 TODO.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
                 names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
+import sms as SMS  # noqa: E402  — رسايل الشرايح: الموظف يشوف شريحته، والمدير يشوف كله
+app.include_router(SMS.router)
+SMS.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
+               devices=lambda: OPS.devices(),
+               names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
+OPS.CTX.update(on_sms=SMS.ingest, redact_sms=SMS.redact)
 
 
 # ------------------------------------------------------------------ 4.52: NQ Plus (جودة المكالمات، الإنتاجية، الإدارة، الذكاء)
