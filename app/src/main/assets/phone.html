@@ -1388,7 +1388,7 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
 
 <section id="scrSms" class="screen page">
   <h2>📩 رسايل شريحتي</h2>
-  <div class="muted" style="font-size:12.5px;margin:-4px 4px 8px">الرسايل اللي بتوصل على الشريحة اللي شغّال عليها في جهاز الشركة.</div>
+  <div class="muted" style="font-size:12.5px;margin:-4px 4px 8px">الرسايل اللي بتوصل على الشريحة اللي شغّال عليها في جهاز الشركة<span id="smsLine"></span>.</div>
   <div class="card" id="smsList" style="padding:6px 12px"></div>
   <button class="btn ghost" onclick="show('scrDial')">رجوع</button>
 </section>
@@ -1768,6 +1768,7 @@ const NQSms = {
   set(j, quiet) {
     const pv = this.unread, ids = new Set(this.items.map(x => x.id));
     this.items = j.items || []; this.unread = j.unread || 0;
+    if (j.line) { const el = $("smsLine"); if (el) el.innerHTML = ` — خطك: <b class="ltr" style="direction:ltr">${esc(j.line)}</b>`; }
     const fresh = this.items.filter(x => !x.read && !ids.has(x.id));
     if (!quiet && pv >= 0 && fresh.length && this._loaded) {   // رسالة جديدة وصلت من آخر مرة
       const m = fresh[0], t = "📩 رسالة على شريحتك" + (m.from ? " من " + m.from : ""), b = String(m.text || "").slice(0, 120);

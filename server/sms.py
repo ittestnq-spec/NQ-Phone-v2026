@@ -21,7 +21,8 @@ router = APIRouter()
 LOCK = threading.Lock()
 HDR = {"Access-Control-Allow-Origin": "*"}
 CTX = {"dir": Path("/var/lib/nq-calls"), "tz": dt.timezone(dt.timedelta(hours=3)),
-       "check_ext": lambda e, p: False, "names": lambda: {}, "scope": lambda: None, "devices": lambda: []}
+       "check_ext": lambda e, p: False, "names": lambda: {}, "scope": lambda: None, "devices": lambda: [],
+       "lines": lambda: {}}   # رقم الخط من بيانات الموظف (لو متسجّل)
 KEEP = 5000          # آخر كام رسالة بتتحفظ (كل الشرايح)
 KEEP_DAYS = 90
 
@@ -100,8 +101,66 @@ def extract(data) -> list:
     return out
 
 
+def _local(n) -> str:
+    """966566152702 / +966… → 0566152702"""
+    d = re.sub(r"\D", "", str(n or ""))
+    if d.startswith("00"):
+        d = d[2:]
+    if d.startswith("966") and len(d) == 12:
+        d = "0" + d[3:]
+    return d
+
+
+def _nums_f() -> Path:
+    return CTX["dir"] / "sim_numbers.json"
+
+
+def sim_numbers() -> dict:
+    """رقم شريحة كل تحويلة: من بيانات الموظف الأول، وإلا اللي الجهاز بلّغ بيه في حالة الشرايح"""
+    try:
+        seen = json.loads(_nums_f().read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        seen = {}
+    try:
+        seen.update({k: _local(v) for k, v in (CTX["lines"]() or {}).items() if v})
+    except Exception:  # noqa: BLE001
+        pass
+    return seen
+
+
+def remember_numbers(dev: int, data):
+    """حدث حالة الشرايح (register) فيه رقم كل شريحة — بنحفظه عشان يبان جنب رسايلها"""
+    reg = data.get("register") if isinstance(data, dict) else None
+    if not isinstance(reg, list):
+        return
+    devs = CTX["devices"]() or []
+    d = devs[dev - 1] if 1 <= dev <= len(devs) else None
+    if not d:
+        return
+    new = {}
+    for it in reg:
+        if isinstance(it, dict) and str(it.get("port", "")).isdigit() and it.get("number"):
+            p = int(it["port"])
+            if 0 <= p < len(d["exts"]):
+                new[str(d["exts"][p])] = _local(it["number"])
+    if not new:
+        return
+    with LOCK:
+        try:
+            cur = json.loads(_nums_f().read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            cur = {}
+        if any(cur.get(k) != v for k, v in new.items()):
+            cur.update(new)
+            _nums_f().write_text(json.dumps(cur, ensure_ascii=False), encoding="utf-8")
+
+
 def ingest(dev: int, data) -> int:
-    """بيتنادى من gw-event: بيحفظ الرسايل الجديدة ويرجّع عددها"""
+    """بيتنادى من gw-event: بيحفظ الرسايل الجديدة ويرجّع عددها (وبيحفظ أرقام الشرايح من حالة البورتات)"""
+    try:
+        remember_numbers(dev, data)
+    except Exception:  # noqa: BLE001
+        pass
     msgs = extract(data)
     if not msgs:
         return 0
@@ -143,6 +202,7 @@ def api_sms(ext: str = "", q: str = "", limit: int = 300):
     sc = CTX["scope"]()
     allowed = set(sc["exts"]) if sc else None
     names = CTX["names"]() or {}
+    lines = sim_numbers()
     q = q.strip().lower()
     out, per = [], {}
     for x in _load():
@@ -151,12 +211,13 @@ def api_sms(ext: str = "", q: str = "", limit: int = 300):
         per[x.get("ext", "")] = per.get(x.get("ext", ""), 0) + 1
         if ext and x.get("ext") != ext:
             continue
-        if q and q not in (x.get("text", "") + " " + x.get("from", "")).lower():
+        line = lines.get(x.get("ext", ""), "")
+        if q and q not in (x.get("text", "") + " " + x.get("from", "") + " " + line + " " + x.get("ext", "")).lower():
             continue
         if len(out) < max(1, min(limit, 1000)):
-            out.append({**x, "name": names.get(x.get("ext", ""), x.get("name", ""))})
+            out.append({**x, "name": names.get(x.get("ext", ""), x.get("name", "")), "line": line})
     exts = sorted((e for e in per if e), key=lambda e: int(e) if e.isdigit() else 0)
-    return {"items": out, "exts": [{"ext": e, "name": names.get(e, ""), "n": per[e]} for e in exts],
+    return {"items": out, "exts": [{"ext": e, "name": names.get(e, ""), "line": lines.get(e, ""), "n": per[e]} for e in exts],
             "unassigned": per.get("", 0) if allowed is None else 0}
 
 
@@ -184,5 +245,6 @@ async def app_sms(request: Request):
                     _save(items)
         mine = [{k: x.get(k) for k in ("id", "at", "ts", "from", "text", "read", "device", "port")}
                 for x in items if x.get("ext") == ext][:150]
-        return JSONResponse({"items": mine, "unread": sum(1 for x in mine if not x["read"])}, headers=HDR)
+        return JSONResponse({"items": mine, "unread": sum(1 for x in mine if not x["read"]), "line": sim_numbers().get(ext, "")},
+                            headers=HDR)
     return await run_in_threadpool(_work)

@@ -1522,6 +1522,7 @@ import sms as SMS  # noqa: E402  — رسايل الشرايح: الموظف ي�
 app.include_router(SMS.router)
 SMS.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
                devices=lambda: OPS.devices(),
+               lines=lambda: {str(r.get("id")): r.get("line", "") for r in unscoped(config).get("reps", []) if r.get("line")},
                names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
 OPS.CTX.update(on_sms=SMS.ingest, redact_sms=SMS.redact)
 
