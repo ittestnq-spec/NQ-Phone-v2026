@@ -59,3 +59,16 @@ ok(r.status_code == 200 and r.json().get("error_code") == 200 and r.json().get("
 ok("كود" not in str(O._jload("gw_events.json", [])), "event log has no SMS text")
 ok(len(S._load()) == 2, "messages saved through the real endpoint")
 print("ALL OK (endpoint)")
+
+# 4.60: الجهاز بيبعت صندوقه القديم كله مرة واحدة (أكبر من 20KB) + سطر جديد جوه النص
+big = {"sn": "x", "sms": [{"incoming_sms_id": i, "port": 1, "number": "Bank", "timestamp": f"2026-11-{i % 28 + 1:02d}",
+                           "text": ("رسالة طويلة " * 40) + str(i)} for i in range(120)]}
+raw = __import__("json").dumps(big, ensure_ascii=False).replace("\\n", "\n")
+ok(len(raw.encode()) > 20000, "backlog push is bigger than the old 20KB cut")
+r = ac.post("/app/gw-event", params={"d": "2", "k": O.gw_key()}, content=raw.encode(), headers={"Content-Type": "application/json"})
+ok(r.json().get("sms") == 120, "big backlog fully stored")
+r = ac.post("/app/gw-event", params={"d": "2", "k": O.gw_key()},
+            content='{"sms":[{"port":2,"number":"STC","text":"سطر\nتاني"}]}'.encode(), headers={"Content-Type": "application/json"})
+ok(r.json().get("sms") == 1, "raw newline inside text accepted")
+ok("رسالة طويلة" not in str(O._jload("gw_events.json", [])), "big push text not in event log")
+print("ALL OK (4.60)")

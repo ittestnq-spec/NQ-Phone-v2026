@@ -1158,10 +1158,12 @@ async def gw_event(request: Request):
     src = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
     if q.get("k") != gw_key() and src not in gw_ips():
         return JSONResponse({"detail": "forbidden"}, 403)
-    raw = (await request.body())[:20000].decode("utf-8", "replace")
+    # أول مرة الجهاز بيبعت كل الرسايل القديمة اللي في صندوقه مرة واحدة — فالحد لازم يكون كبير (كان 20KB فالرسايل كانت بتتقطع)
+    raw = (await request.body())[:3_000_000].decode("utf-8", "replace")
     def _work():   # الشغل نفسه في thread — عشان السيرفر مايقفش لباقي الموظفين
         try:
-            data = json.loads(raw) if raw.strip()[:1] in "[{" else dict(urllib.parse.parse_qsl(raw)) or dict(q)
+            # strict=False: نص الرسالة ممكن يكون فيه سطر جديد من غير escape
+            data = json.loads(raw, strict=False) if raw.strip()[:1] in "[{" else dict(urllib.parse.parse_qsl(raw)) or dict(q)
         except ValueError:
             data = {"raw": raw}
         dev = int(q.get("d") or 0) if str(q.get("d") or "").isdigit() else 0
@@ -1173,6 +1175,8 @@ async def gw_event(request: Request):
         shown = CTX["redact_sms"](data) if CTX.get("redact_sms") else data
         with LOCK:
             log = _jload("gw_events.json", [])
+            if shown is data and '"sms"' in raw:   # رسايل ماتفهمتش — مانكتبش نصها في السجل
+                shown = {"sms": "…", "parsed": nsms, "bytes": len(raw)}
             log = ([{"at": now().isoformat(), "d": dev, "data": shown if len(raw) < 4000 or shown is not data else raw[:4000]}] + log)[:80]
             _jsave("gw_events.json", log)
         devs = devices()
