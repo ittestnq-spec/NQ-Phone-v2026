@@ -18,7 +18,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 router = APIRouter()
 LOCK = threading.Lock()
@@ -219,6 +219,31 @@ def _range(period: str):
 
 def _top(counter: Counter, n=6):
     return [{"text": k, "count": v} for k, v in counter.most_common(n)]
+
+
+@router.post("/app/recording")
+async def app_recording(request: Request):
+    """المندوب يسمع تسجيل مكالمة من مكالماته هو بس (بالتحويلة وكلمة السر) — السيرفر بيتأكد إن المكالمة بتاعته"""
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    def _work():
+        ext, pw, cid = str(body.get("ext") or ""), str(body.get("password") or ""), str(body.get("id") or "")
+        if not ext.isdigit() or not CTX["check_ext"](ext, pw):
+            raise HTTPException(401, "سجّل دخول تاني")
+        if not cid or not CTX.get("rec_file"):
+            raise HTTPException(404, "مفيش تسجيل للمكالمة دي")
+        d2 = dt.datetime.now(CTX["tz"]).date()
+        mine = any(str(c.get("ext")) == ext and str(c.get("id")) == cid
+                   for c in CTX["calls"](d2 - dt.timedelta(days=89), d2))
+        if not mine:   # مكالمة مش بتاعته (أو أقدم من 90 يوم) — مايسمعهاش
+            raise HTTPException(404, "مفيش تسجيل للمكالمة دي")
+        p = CTX["rec_file"](cid)
+        mt = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".mp4": "audio/mp4", ".ogg": "audio/ogg", ".opus": "audio/ogg",
+              ".webm": "audio/webm", ".aac": "audio/aac", ".amr": "audio/amr", ".3gp": "audio/3gpp"}
+        return FileResponse(p, media_type=mt.get(p.suffix.lower(), "audio/wav"), headers=HDR)
+    return await run_in_threadpool(_work)
 
 
 @router.post("/app/history")
