@@ -4083,7 +4083,7 @@ const NQLog = {
     srv.forEach(s => {
       const st = new Date(s.started).getTime();
       const i = local.findIndex((l, k) => !used.has(k) && l.direction === s.direction && digits9(l.number) === digits9(s.number) && Math.abs(new Date(l.started).getTime() - st) < 180e3);
-      if (i >= 0) { used.add(i); const l = local[i]; out.push({ ...s, ...l, answered: s.answered || l.answered, duration: s.duration || l.duration, customer: l.customer || s.customer, outcome: l.outcome || s.outcome }); }
+      if (i >= 0) { used.add(i); const l = local[i]; out.push({ ...s, ...l, id: s.id, srv: true, answered: s.answered || l.answered, duration: s.duration || l.duration, customer: l.customer || s.customer, outcome: l.outcome || s.outcome }); }
       else out.push(s);
     });
     local.forEach((l, k) => { if (!used.has(k)) out.push(l); });
