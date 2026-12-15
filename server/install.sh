@@ -183,6 +183,9 @@ cat > /etc/apache2/sites-available/nq-calls.conf <<EOF
   ProxyPassReverse /calls-app/me http://127.0.0.1:8090/app/me
   ProxyPass        /calls-app/history http://127.0.0.1:8090/app/history
   ProxyPassReverse /calls-app/history http://127.0.0.1:8090/app/history
+  # المندوب يسمع تسجيل مكالمة من مكالماته
+  ProxyPass        /calls-app/recording http://127.0.0.1:8090/app/recording
+  ProxyPassReverse /calls-app/recording http://127.0.0.1:8090/app/recording
   ProxyPass        /calls-app/inbox http://127.0.0.1:8090/app/inbox
   ProxyPassReverse /calls-app/inbox http://127.0.0.1:8090/app/inbox
   ProxyPass        /calls-app/targets http://127.0.0.1:8090/app/targets

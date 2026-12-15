@@ -1456,6 +1456,7 @@ PORTAL.CTX.update(dir=DATA_DIR, sip_secret=_sip_secret, check_ext=lambda e, p: c
                   appointments=lambda: APPT._load(), conflicts=lambda: OWN._jload("conflicts.json", []), tz=TZ)
 PORTAL.CTX.update(training=lambda ext: TRAIN.latest_for_ext(ext))
 PORTAL.CTX.update(sim_only=sim_only)
+PORTAL.CTX.update(rec_file=lambda cid: rec_file(cid))   # المندوب يسمع تسجيلات مكالماته (rep_portal بيتأكد إنها بتاعته)
 import wainbox as WAI  # noqa: E402
 app.include_router(WAI.router)
 
