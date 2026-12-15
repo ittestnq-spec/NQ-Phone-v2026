@@ -987,6 +987,9 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
       <p class="muted">السنترال وأجهزة الشرايح وحالة كل شريحة، والمشاكل المفتوحة واللي اتحلّت، والنسخة الاحتياطية والمساحة والتنبيهات — في صفحة واحدة.</p>
       <div id="setHlSt" style="font-size:13.5px;font-weight:700"></div>
       <button class="btn" onclick="openHealth()">افتح حالة السيستم</button></div>
+    <div class="card set-c"><h3>📩 رسايل الشرايح</h3>
+      <p class="muted">الرسايل اللي بتوصل على شرايح أجهزة الاتصال — كل رسالة باسم الموظف صاحب الشريحة. والموظف بيشوف رسايل شريحته بس من التطبيق.</p>
+      <button class="btn" onclick="smsOpen()">افتح الرسايل</button></div>
     <div class="card set-c"><h3>👥 الموظفين والفرق والمديرين</h3>
       <p class="muted">في شاشة واحدة: كل تحويلة ورقم خطها واسمها في الـ CRM وفريقها ودخولها للتطبيق، والفرق وقادتها، والمديرين والفرق اللي يشوفوها.</p>
       <button class="btn" onclick="openOrg('emp')">تعديل التحويلات</button></div>
@@ -1152,6 +1155,20 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
     <button class="btn o" onclick="waAdd()">➕ قالب جديد</button>
     <div style="display:flex;gap:10px;align-items:center;margin-top:14px"><button class="btn" onclick="waSave()">💾 حفظ</button><span id="waMsg"></span></div>
     <h4 style="margin:18px 0 6px">📊 اتبعت آخر 7 أيام</h4><div id="waStats" class="muted">—</div>
+  </div>
+</div>
+<div class="modal" id="smsModal" onclick="modalBg(event,this)">
+  <div class="mbox" style="max-width:980px;width:96vw;max-height:90vh;overflow:auto">
+    <h3 style="margin-top:0">📩 رسايل الشرايح</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <select id="smsExt" onchange="smsLoad()" style="width:auto;min-width:200px"><option value="">كل الشرايح</option></select>
+      <input id="smsQ" placeholder="دوّر في الرسايل أو الراسل…" style="flex:1;min-width:180px" oninput="clearTimeout(window._smsT);window._smsT=setTimeout(smsLoad,350)">
+      <button class="btn o sm" onclick="smsLoad()">↻ تحديث</button>
+    </div>
+    <div id="smsBody" class="muted">—</div>
+    <details style="margin-top:14px;font-size:13px"><summary class="muted" style="cursor:pointer">مفيش رسايل بتظهر؟ إعداد جهاز الشرايح</summary>
+      <div class="muted" style="line-height:1.9;margin-top:6px">الجهاز بيبعت الرسايل على نفس رابط حالة الشرايح. من صفحة الجهاز: <b>API</b> (أو Basic Configuration ← New Version API) — شغّل الـ API، وفي <b>Push</b> حط الرابط ده وعلّم على استقبال الرسايل (SMS) مع حالة البورتات:
+        <div id="smsUrls" class="ltr" style="direction:ltr;font-family:monospace;font-size:12px;margin-top:6px"></div></div></details>
   </div>
 </div>
 <div class="modal" id="spyModal" onclick="modalBg(event,this)">
@@ -1437,6 +1454,21 @@ function openRec(i){
 }
 /* الشاشة تتقفل بس لو الضغطة بدأت وخلصت على الخلفية الغامقة نفسها — مش على شريط التمرير ولا سحب من جوه الصندوق */
 let MDOWN=null; document.addEventListener('mousedown',e=>{MDOWN={t:e.target,x:e.clientX,y:e.clientY}},true);
+/* ===================== 📩 رسايل الشرايح ===================== */
+async function smsOpen(){$('smsModal').classList.add('show');await smsLoad(true);
+  try{const j=await (await fetch(API_BASE+'/ops/gw-events',{cache:'no-store'})).json();$('smsUrls').innerHTML=(j.urls||[]).map(u=>`<div>${esc(u.device)}: ${esc(u.url)}</div>`).join('')||'—';}catch(e){$('smsUrls').textContent='—';}}
+async function smsLoad(first){const b=$('smsBody');
+  try{const sel=$('smsExt'),p=new URLSearchParams({ext:sel.value,q:$('smsQ').value.trim()});
+    const j=await (await fetch(API_BASE+'/sms?'+p,{cache:'no-store'})).json();
+    if(first||sel.options.length<2){const cur=sel.value;sel.innerHTML='<option value="">كل الشرايح</option>'+(j.exts||[]).map(x=>`<option value="${esc(x.ext)}">${esc(x.ext)}${x.name?' — '+esc(x.name):''} (${x.n})</option>`).join('');sel.value=cur;}
+    const it=j.items||[];
+    b.className='';b.innerHTML=it.length?`<table class="tbl" style="width:100%"><thead><tr><th>الوقت</th><th>الشريحة</th><th>من</th><th>الرسالة</th></tr></thead><tbody>${it.map(x=>`<tr>
+      <td style="white-space:nowrap">${esc(dgTime(x.at))}</td>
+      <td style="white-space:nowrap">${x.ext?`<b>${esc(x.ext)}</b>${x.name?' '+esc(x.name):''}`:'<span class="muted">مش متربوطة بتحويلة</span>'}<div class="muted" style="font-size:11.5px">${esc(x.device)} · بورت ${esc(x.port)}</div></td>
+      <td class="ltr" style="direction:ltr;white-space:nowrap">${esc(x.from)}</td>
+      <td style="white-space:pre-wrap;word-break:break-word">${esc(x.text)}</td></tr>`).join('')}</tbody></table>`
+      :`<div class="muted" style="padding:14px 4px">${$('smsQ').value||$('smsExt').value?'مفيش رسايل بالبحث ده':'لسه مفيش رسايل وصلت — لو الشرايح بيجيلها رسايل ومش ظاهرة، افتح «إعداد جهاز الشرايح» تحت.'}</div>`;
+  }catch(e){b.className='muted';b.textContent='✖ مش قادر أجيب الرسايل';}}
 function modalBg(e,el){
   if(e.target!==el||!MDOWN||MDOWN.t!==el)return;
   const r=el.getBoundingClientRect(), x0=r.left+el.clientLeft, y0=r.top+el.clientTop;

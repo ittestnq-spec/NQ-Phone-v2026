@@ -1165,9 +1165,15 @@ async def gw_event(request: Request):
         except ValueError:
             data = {"raw": raw}
         dev = int(q.get("d") or 0) if str(q.get("d") or "").isdigit() else 0
+        # رسايل الشرايح (SMS) بتيجي على نفس الرابط — بتتحفظ في sms.py، ونصها مايتكتبش في سجل الأحداث
+        try:
+            nsms = CTX["on_sms"](dev, data) if CTX.get("on_sms") else 0
+        except Exception:  # noqa: BLE001
+            nsms = 0
+        shown = CTX["redact_sms"](data) if CTX.get("redact_sms") else data
         with LOCK:
             log = _jload("gw_events.json", [])
-            log = ([{"at": now().isoformat(), "d": dev, "data": data if len(raw) < 4000 else raw[:4000]}] + log)[:80]
+            log = ([{"at": now().isoformat(), "d": dev, "data": shown if len(raw) < 4000 or shown is not data else raw[:4000]}] + log)[:80]
             _jsave("gw_events.json", log)
         devs = devices()
         d = devs[dev - 1] if 1 <= dev <= len(devs) else None
@@ -1201,7 +1207,7 @@ async def gw_event(request: Request):
                 raise_alert(key, f"📵 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} {('موجودة بس مش مسجلة على الشبكة' if reason == 'no_network' else 'مش باينة في البورت')} — {d['name']} بورت {port}")
             elif st == "on":
                 clear_alert(key, f"📶 شريحة تحويلة {ext}{(' (' + who + ')') if who else ''} رجعت تشتغل — {d['name']} بورت {port}")
-        return {"ok": True}
+        return {"ok": True, "error_code": 200, "sms": nsms}   # error_code 200 = Dinstar مايعيدش البعت
     return await run_in_threadpool(_work)
 
 

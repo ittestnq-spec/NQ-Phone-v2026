@@ -189,6 +189,9 @@ cat > /etc/apache2/sites-available/nq-calls.conf <<EOF
   ProxyPassReverse /calls-app/targets http://127.0.0.1:8090/app/targets
   ProxyPass        /calls-app/todo http://127.0.0.1:8090/app/todo
   ProxyPassReverse /calls-app/todo http://127.0.0.1:8090/app/todo
+  # رسايل شريحة الموظف (SMS) — بالتحويلة وكلمة السر
+  ProxyPass        /calls-app/sms http://127.0.0.1:8090/app/sms
+  ProxyPassReverse /calls-app/sms http://127.0.0.1:8090/app/sms
   ProxyPass        /calls-app/gw-event http://127.0.0.1:8090/app/gw-event
   ProxyPassReverse /calls-app/gw-event http://127.0.0.1:8090/app/gw-event
   ProxyPass        /calls-app/rdial http://127.0.0.1:8090/app/rdial timeout=40

@@ -1386,6 +1386,13 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
   <button class="btn ghost" onclick="show('scrDial')">رجوع</button>
 </section>
 
+<section id="scrSms" class="screen page">
+  <h2>📩 رسايل شريحتي</h2>
+  <div class="muted" style="font-size:12.5px;margin:-4px 4px 8px">الرسايل اللي بتوصل على الشريحة اللي شغّال عليها في جهاز الشركة.</div>
+  <div class="card" id="smsList" style="padding:6px 12px"></div>
+  <button class="btn ghost" onclick="show('scrDial')">رجوع</button>
+</section>
+
 <section id="scrInbox" class="screen page">
   <h2>📥 المطلوب مني</h2>
   <div id="ibBody"></div>
@@ -1750,6 +1757,44 @@ setInterval(() => { if (document.visibilityState === "visible") try { NQGoals.lo
 document.addEventListener("DOMContentLoaded", () => { const p = document.documentElement.dataset.themePref || "light"; document.querySelectorAll(".thm button").forEach(b => b.classList.toggle("sel", b.dataset.t === p)); });
 setInterval(() => { NQTodo.remind(); NQTodo.render(); }, 30000);
 setInterval(() => { if (document.visibilityState === "visible") NQTodo.sync(); }, 300000);
+/* ===== 📩 رسايل شريحتي (SMS من جهاز الشرايح): الموظف بيشوف رسايل شريحته بس ===== */
+const NQSms = {
+  unread: 0, items: [],
+  async api(body) {
+    const c = NQOwner.creds(); if (!c) throw new Error("ادخل بحسابك الأول");
+    const r = await fetch(CONFIG.api + "/sms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...c, ...body }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || "السيرفر مش راد"); return j;
+  },
+  set(j, quiet) {
+    const pv = this.unread, ids = new Set(this.items.map(x => x.id));
+    this.items = j.items || []; this.unread = j.unread || 0;
+    const fresh = this.items.filter(x => !x.read && !ids.has(x.id));
+    if (!quiet && pv >= 0 && fresh.length && this._loaded) {   // رسالة جديدة وصلت من آخر مرة
+      const m = fresh[0], t = "📩 رسالة على شريحتك" + (m.from ? " من " + m.from : ""), b = String(m.text || "").slice(0, 120);
+      if (window.Android && Android.notify) try { Android.notify(4300 + (fresh.length % 50), t, b); } catch (e) {} else toast(t);
+    }
+    this._loaded = true;
+    try { NQMore.badge(); } catch (e) {}
+    this.render();
+  },
+  async poll(quiet) { if (!NQOwner.creds()) return; try { this.set(await this.api({ action: "list" }), quiet); } catch (e) {} },
+  async open() {
+    show("scrSms"); this.render();
+    try { this.set(await this.api({ action: this.unread ? "read" : "list" }), true); if (this.items.some(x => !x.read)) this.set(await this.api({ action: "read" }), true); }
+    catch (e) { $("smsList").innerHTML = `<div class="muted" style="padding:12px 4px">✖ ${esc(e.message)}</div>`; }
+  },
+  render() {
+    const box = $("smsList"); if (!box) return;
+    const fmt = s => { try { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleString("ar-EG", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+    box.innerHTML = this.items.length ? this.items.map(x => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="ltr" style="direction:ltr">${esc(x.from || "—")}</b><small class="muted">${esc(fmt(x.at))}</small></div>
+      <div style="white-space:pre-wrap;word-break:break-word;margin-top:4px;line-height:1.6${x.read ? "" : ";font-weight:700"}">${esc(x.text)}</div>
+      ${/\d{4,8}/.test(x.text) ? `<button class="btn ghost" style="margin-top:6px;padding:4px 10px;font-size:12.5px;width:auto" onclick="navigator.clipboard&&navigator.clipboard.writeText('${jsq((String(x.text).match(/\d{4,8}/) || [""])[0])}');toast('اتنسخ الكود ✓')">📋 انسخ الكود</button>` : ""}</div>`).join("")
+      : `<div class="muted" style="padding:14px 4px;font-size:13px">لسه مفيش رسايل وصلت على شريحتك.</div>`;
+  }
+};
+setTimeout(() => NQSms.poll(true), 6000);
+setInterval(() => { if (document.visibilityState === "visible") NQSms.poll(); }, 120000);
 /* ===== بياناتي: التحويلة + رقم الشريحة + الجهاز والبورت ===== */
 const NQMe = {
   show(retried) {
@@ -2145,7 +2190,8 @@ window.nqBack = function () {
 const NQMore = {
   extra: [
     { t: "الأرقام المحفوظة", svg: '<circle cx="9" cy="8" r="4"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 4h4M17 8h4M17 12h4"/>', go: () => NQBook.list() },
-    { t: "مهام اليوم", svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>', go: () => NQTodo.open() }
+    { t: "مهام اليوم", svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>', go: () => NQTodo.open() },
+    { t: "رسايل شريحتي", svg: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>', go: () => NQSms.open(), n: () => NQSms.unread }
   ],
   open() {
     const g = $("moreGrid"); g.innerHTML = ""; const cur = (document.querySelector(".screen.on") || {}).id;
@@ -2156,11 +2202,11 @@ const NQMore = {
       x.classList.toggle("sel", b.dataset.s === cur);
       x.onclick = () => { this.close(); b.click(); }; g.appendChild(x);
     });
-    this.extra.forEach(e => { const x = document.createElement("button"); x.innerHTML = `<svg viewBox="0 0 24 24">${e.svg}</svg><span>${esc(e.t)}</span>`; x.onclick = () => { this.close(); e.go(); }; g.appendChild(x); });
+    this.extra.forEach(e => { const x = document.createElement("button"); const n = e.n ? e.n() : 0; x.innerHTML = `<svg viewBox="0 0 24 24">${e.svg}</svg><span>${esc(e.t)}</span>${n ? `<i>${n > 99 ? "99+" : n}</i>` : ""}`; x.onclick = () => { this.close(); e.go(); }; g.appendChild(x); });
     $("moreSheet").classList.add("on");
   },
   close() { const m = $("moreSheet"); if (m) m.classList.remove("on"); },
-  badge() { let n = 0; document.querySelectorAll("#tabbar .more-item .tbadge").forEach(i => { const v = parseInt(i.textContent, 10); if (v > 0) n += v; else if (i.textContent.trim()) n += 1; }); const b = $("moreBadge"); if (b) b.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; }
+  badge() { let n = 0; document.querySelectorAll("#tabbar .more-item .tbadge").forEach(i => { const v = parseInt(i.textContent, 10); if (v > 0) n += v; else if (i.textContent.trim()) n += 1; }); try { n += NQSms.unread || 0; } catch (e) {} const b = $("moreBadge"); if (b) b.textContent = n ? (n > 99 ? "99+" : String(n)) : ""; }
 };
 (function () { const o = new MutationObserver(() => NQMore.badge()); document.querySelectorAll("#tabbar .more-item .tbadge").forEach(i => o.observe(i, { childList: true, characterData: true, subtree: true })); })();
 /* الأرقام المحفوظة: الموظف يسجّل الرقم ببياناته (اسم، شركة، إيميل، ملاحظة) أو يمسحه — محفوظة على الجهاز */
