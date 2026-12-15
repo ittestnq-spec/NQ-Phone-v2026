@@ -87,7 +87,7 @@ async def remember_ip(request, call_next):
     finally:
         CLIENT_IP.reset(tok)
 HTPASSWD = Path(os.environ.get("NQ_CONF", "/etc/nq-calls")) / "htpasswd"
-LEADER_DENY = re.compile(r"^/api/(rubric|taxonomy|teams|logins|crm/settings|ownership/settings|ops/|wa\b|eng\b|goals/settings|goals/manual|workcal|wai/diag|wai/repair|wai/verify|ops/gw-events|reps/suspend|plus/)")
+LEADER_DENY = re.compile(r"^/api/(rubric|taxonomy|teams|logins|crm/settings|ownership/settings|ops/|wa\b|eng\b|goals/settings|goals/manual|workcal|wai/diag|wai/repair|wai/verify|ops/gw-events|reps/suspend|plus/|client-update)")
 
 
 def _teams_file() -> dict:
@@ -1519,6 +1519,9 @@ app.include_router(VOIP.router)
 VOIP.CTX.update(dir=DATA_DIR, check_ext=lambda e, p: check_ext_password(e, p))
 TODO.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),
                 names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])})
+import clientver as CV  # noqa: E402  — إجبار المناديب على آخر نسخة (أندرويد/ويندوز/آيفون)
+app.include_router(CV.router)
+CV.CTX.update(dir=DATA_DIR, scope=lambda: SCOPE.get())
 import sms as SMS  # noqa: E402  — رسايل الشرايح: الموظف يشوف شريحته، والمدير يشوف كله
 app.include_router(SMS.router)
 SMS.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),

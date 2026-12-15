@@ -38,6 +38,11 @@ missing_mods=$((grep -oE '^(import|from) [a-z_][a-z0-9_]*' "$APP"/app.py || true
 if [[ -n "$missing_mods" ]]; then echo "!! موديولات ناقصة في $APP (بيستوردها app.py ومش منسوخة): $missing_mods" >&2; exit 1; fi
 [[ -f "$CONF/reps.json" ]] || cp "$SRC/reps.example.json" "$CONF/reps.json"
 VER="$(cat "$SRC/../VERSION" 2>/dev/null || echo "?")"
+# آخر نسخة أندرويد وويندوز من الريبو — البرنامج بيقارن نفسه بيها ويجبر المندوب يحدّث (clientver.py)
+AV="$(grep -oE 'versionName *= *"[^"]+"' "$SRC/../app/build.gradle.kts" 2>/dev/null | grep -oE '[0-9][0-9.]*' | head -1 || true)"
+WV="$(grep -oE '"version": *"[^"]+"' "$SRC/../desktop/package.json" 2>/dev/null | grep -oE '[0-9][0-9.]*' | head -1 || true)"
+printf '{"android": "%s", "windows": "%s"}\n' "$AV" "$WV" > "$APP/client_versions.json"
+echo "   apps: android $AV · windows $WV"
 echo "$VER" > "$APP/VERSION" 2>/dev/null || true
 sed -i "s/__VER__/$VER/g" "$APP/static/index.html"
 echo "   version: $VER"
@@ -181,6 +186,9 @@ cat > /etc/apache2/sites-available/nq-calls.conf <<EOF
   ProxyPassReverse /calls-app/diag http://127.0.0.1:8090/app/diag
   ProxyPass        /calls-app/me http://127.0.0.1:8090/app/me
   ProxyPassReverse /calls-app/me http://127.0.0.1:8090/app/me
+  # آخر نسخة من البرنامج (الإجبار على التحديث)
+  ProxyPass        /calls-app/client-version http://127.0.0.1:8090/app/client-version
+  ProxyPassReverse /calls-app/client-version http://127.0.0.1:8090/app/client-version
   ProxyPass        /calls-app/history http://127.0.0.1:8090/app/history
   ProxyPassReverse /calls-app/history http://127.0.0.1:8090/app/history
   # المندوب يسمع تسجيل مكالمة من مكالماته
