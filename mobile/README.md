@@ -7,7 +7,7 @@
 | | أندرويد | آيفون |
 |---|---|---|
 | Package / Bundle ID | `sa.nq.phone` | `sa.nq.phone` |
-| النسخة | `7.0.25` (versionCode 97) — `android/app/build.gradle.kts` | `1.1.0` (build 2) — `version:` في `pubspec.yaml` |
+| النسخة | `7.0.25` (versionCode 97) — `android/app/build.gradle.kts` | `1.0.0` (build 2) — `version:` في `pubspec.yaml` (البيلد بعد الـ `+`) |
 | التوقيع | نفس Secrets: `NQ_KEYSTORE_FILE` / `NQ_KEYSTORE_PASS` / `NQ_KEY_ALIAS` / `NQ_KEY_PASS` | Team `2A5WW7DCG8` |
 
 زوّد الأرقام قبل كل نسخة جديدة (TestFlight مابيقبلش رقم build اترفع قبل كده).
