@@ -848,6 +848,13 @@ html[data-v2][data-v2][data-v2] body .v-lrow .t { flex:1; min-width:0; } html[da
 html[data-v2][data-v2][data-v2] body .v-lrow .t small { display:block; font-size:12px; color:var(--v-mu); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 html[data-v2][data-v2][data-v2] body .v-lrow.miss .t b { color:var(--v-bt); }
 html[data-v2][data-v2][data-v2] body .v-lrow .tm { font-size:12px; color:var(--v-mu2); direction:ltr; }
+html[data-v2][data-v2][data-v2] body .v-play { flex:none; width:40px; height:40px; border-radius:50%; border:0; display:grid; place-items:center; background:var(--v-ps); color:var(--v-pri); cursor:pointer; padding:0; }
+html[data-v2][data-v2][data-v2] body .v-play svg { width:18px; height:18px; fill:currentColor; stroke:none; }
+html[data-v2][data-v2][data-v2] body .v-play.on { background:var(--v-pri); color:#fff; }
+html[data-v2][data-v2][data-v2] body .v-recbar { display:flex; align-items:center; gap:10px; padding:8px 4px 12px; border-bottom:1px solid var(--v-ln2); }
+html[data-v2][data-v2][data-v2] body .v-recbar input[type=range] { flex:1; accent-color:var(--v-pri); }
+html[data-v2][data-v2][data-v2] body .v-recbar .tt { font-size:12px; color:var(--v-mu2); white-space:nowrap; }
+html[data-v2][data-v2][data-v2] body .v-recbar .stop { border:0; border-radius:10px; padding:6px 10px; font:inherit; font-size:12.5px; background:var(--v-bb); color:var(--v-bt); cursor:pointer; }
 html[data-v2][data-v2][data-v2] body .v-dot.out { background:var(--v-ps); color:var(--v-prd); } html[data-v2][data-v2][data-v2] body .v-dot.in { background:var(--v-ln2); color:var(--v-tx2); }
 html[data-v2][data-v2][data-v2] body #logAct .moregrid { grid-template-columns:repeat(4,1fr); }
 html[data-v2][data-v2][data-v2][data-nq] body #scrLog .v-loghead h1 { display:none; }
@@ -1553,10 +1560,6 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
 <div class="sheet-bg" id="logAct" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="sheet"><h3 id="laName"></h3><div class="n" id="laNum"></div><div class="moregrid" id="laBtns"></div></div>
 </div>
-<div class="sheet-bg" id="recSheet" onclick="if(event.target===this)NQRec.close()">
-  <div class="sheet"><h3 id="recName">🎧 تسجيل المكالمة</h3><div class="n" id="recInfo"></div>
-    <div id="recBox" style="padding:10px 0 4px"></div></div>
-</div>
 <div class="sheet-bg" id="moreSheet" onclick="if(event.target===this)NQMore.close()">
   <div class="sheet"><h3>المزيد</h3><div class="moregrid" id="moreGrid"></div></div>
 </div>
@@ -1679,6 +1682,7 @@ function show(id) {
   try { if (id === "scrDial" && !window._nqDialFree && NQPhone.session && !NQPhone.session.isEnded()) id = (NQPhone.direction === "in" && !NQPhone.callStart) ? "scrIncoming" : "scrCall"; } catch (e) {}
   // خانة كتابة في شاشة اتقفلت (زي الباسورد) متفضلش واخدة الكيبورد
   const ae = document.activeElement; if (ae && ae !== document.body && ae.closest && !ae.closest("#" + id)) try { ae.blur(); } catch (e) {}
+  if (id !== "scrLog") try { NQRec.stop(); } catch (e) {}   // خرجت من السجل: التسجيل يقف
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
   const tabs = TAB_SCREENS.includes(id);
   $("tabbar").classList.toggle("on", tabs); document.body.classList.toggle("tabs", tabs);
@@ -1761,26 +1765,55 @@ setInterval(() => { if (document.visibilityState === "visible") try { NQGoals.lo
 document.addEventListener("DOMContentLoaded", () => { const p = document.documentElement.dataset.themePref || "light"; document.querySelectorAll(".thm button").forEach(b => b.classList.toggle("sel", b.dataset.t === p)); });
 setInterval(() => { NQTodo.remind(); NQTodo.render(); }, 30000);
 setInterval(() => { if (document.visibilityState === "visible") NQTodo.sync(); }, 300000);
-/* ===== 🎧 المندوب يسمع تسجيل مكالمة من مكالماته (السيرفر بيتأكد إنها بتاعته) ===== */
+/* ===== 🎧 تسجيل المكالمة جوه السجل نفسه: زرار ▶ جنب كل مكالمة ليها تسجيل — بيشتغل تحت الصف مكانه
+   وأي خروج من شاشة السجل (رجوع، تبويب تاني، مكالمة، التطبيق في الخلفية) بيوقفه. السيرفر بيتأكد إن المكالمة بتاعته ===== */
 const NQRec = {
-  url: "",
-  close() { $("recSheet").classList.remove("on"); const a = $("recBox").querySelector("audio"); if (a) try { a.pause(); } catch (e) {} if (this.url) { URL.revokeObjectURL(this.url); this.url = ""; } $("recBox").innerHTML = ""; },
-  async play(h, nm) {
+  cur: null, audio: null, url: "", _tick: 0,
+  can(h) { return !!(h && h.srv && h.id && h.answered && (h.duration || 0) > 0); },
+  btn(h) { const on = this.cur && this.cur.id === h.id; return `<button class="v-play${on ? " on" : ""}" aria-label="${on ? "وقّف التسجيل" : "شغّل التسجيل"}"><svg viewBox="0 0 24 24">${on ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>' : '<path d="M8 5v14l11-7z"/>'}</svg></button>`; },
+  toggle(h) { if (this.cur && this.cur.id === h.id) this.stop(); else this.play(h); },
+  async play(h) {
+    this.stop();
     if (NQPhone.session) { toast("خلّص المكالمة الأول"); return; }
     const c = NQOwner.creds(); if (!c) { toast("ادخل بحسابك الأول"); return; }
-    this.close();
-    $("recName").textContent = "🎧 " + (nm || h.number);
-    $("recInfo").textContent = (h.direction === "in" ? "واردة" : "صادرة") + " · " + NQHome.ago(h.started) + " · " + NQHome.fmt(h.duration || 0);
-    $("recBox").innerHTML = '<div class="muted" style="font-size:13px">⏳ بيحمّل التسجيل…</div>';
-    $("recSheet").classList.add("on");
+    this.cur = { id: h.id, state: "load", pos: 0, dur: h.duration || 0 }; NQLog.render();
     try {
       const r = await fetch(CONFIG.api + "/recording", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...c, id: h.id }) });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.detail || "التسجيل مش موجود"); }
-      this.url = URL.createObjectURL(await r.blob());
-      $("recBox").innerHTML = `<audio controls autoplay style="width:100%" src="${this.url}"></audio>`;
-    } catch (e) { $("recBox").innerHTML = `<div class="muted" style="font-size:13px">✖ ${esc(e.message)}</div>`; }
+      const blob = await r.blob();
+      if (!this.cur || this.cur.id !== h.id) return;   // اتقفل وهو بيحمّل
+      this.url = URL.createObjectURL(blob);
+      const a = this.audio = new Audio(this.url);
+      a.onended = () => this.stop();
+      a.onloadedmetadata = () => { if (this.cur && isFinite(a.duration)) this.cur.dur = a.duration; };
+      await a.play();
+      this.cur.state = "play"; NQLog.render();
+      this._tick = setInterval(() => this.paint(), 400);
+    } catch (e) { const id = h.id; this.stop(); toast("✖ " + e.message); NQLog._noRec = NQLog._noRec || new Set(); if (/مش موجود|مفيش/.test(e.message)) { NQLog._noRec.add(id); NQLog.render(); } }
+  },
+  seek(v) { if (this.audio && this.cur && this.cur.dur) try { this.audio.currentTime = this.cur.dur * v / 100; } catch (e) {} },
+  paint() {
+    const b = document.querySelector(".v-recbar"); if (!b || !this.cur) return;
+    const a = this.audio, pos = a ? a.currentTime : 0, dur = this.cur.dur || 0;
+    const r = b.querySelector("input"); if (r && document.activeElement !== r) r.value = dur ? Math.min(100, pos / dur * 100) : 0;
+    b.querySelector(".tt").textContent = fmtDur(Math.floor(pos)) + " / " + fmtDur(Math.floor(dur));
+  },
+  bar() {
+    if (this.cur.state === "load") return `<div class="v-recbar"><span class="muted">⏳ بيحمّل التسجيل…</span></div>`;
+    return `<div class="v-recbar"><input type="range" min="0" max="100" step="0.5" value="0" oninput="NQRec.seek(this.value)" aria-label="مكان التشغيل"><span class="tt ltr">0:00</span><button class="stop" onclick="NQRec.stop()">■ إيقاف</button></div>`;
+  },
+  stop() {
+    const was = !!this.cur;
+    clearInterval(this._tick); this._tick = 0;
+    if (this.audio) { try { this.audio.pause(); this.audio.src = ""; } catch (e) {} this.audio = null; }
+    if (this.url) { URL.revokeObjectURL(this.url); this.url = ""; }
+    this.cur = null;
+    if (was) try { NQLog.render(); } catch (e) {}
   }
 };
+// أي خروج بيوقف التسجيل: التطبيق راح الخلفية / الصفحة اتقفلت
+document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") NQRec.stop(); });
+window.addEventListener("pagehide", () => NQRec.stop());
 /* ===== 📩 رسايل شريحتي (SMS من جهاز الشرايح): الموظف بيشوف رسايل شريحته بس ===== */
 const NQSms = {
   unread: 0, items: [],
@@ -2192,7 +2225,8 @@ function dialKey(d) {
 /* زرار الرجوع في الأندرويد: يقفل اللوحة المفتوحة، أو يرجع لشاشة الاتصال — ولو انت عليها يسأل تخرج */
 window.nqBack = function () {
   try {
-    const sh = [...document.querySelectorAll(".sheet-bg.on")]; if (sh.length) { const top = sh[sh.length - 1]; if (top.id === "recSheet") NQRec.close(); else top.classList.remove("on"); return true; }
+    if (NQRec.cur) { NQRec.stop(); return true; }   // تسجيل شغّال: الرجوع بيوقفه الأول — ومن غير إيقافه ماتخرجش من الشاشة
+    const sh = [...document.querySelectorAll(".sheet-bg.on")]; if (sh.length) { sh[sh.length - 1].classList.remove("on"); return true; }
     const cur = (document.querySelector(".screen.on") || {}).id || "";
     if (cur === "scrCall" || cur === "scrIncoming") return false;
     if (cur === "scrLogin") return false;   // شاشة الدخول أول مرة: الرجوع يقفل البرنامج زي أي تطبيق
@@ -4049,7 +4083,7 @@ const NQLog = {
     srv.forEach(s => {
       const st = new Date(s.started).getTime();
       const i = local.findIndex((l, k) => !used.has(k) && l.direction === s.direction && digits9(l.number) === digits9(s.number) && Math.abs(new Date(l.started).getTime() - st) < 180e3);
-      if (i >= 0) { used.add(i); const l = local[i]; out.push({ ...s, ...l, answered: s.answered || l.answered, duration: s.duration || l.duration, customer: l.customer || s.customer, outcome: l.outcome || s.outcome }); }
+      if (i >= 0) { used.add(i); const l = local[i]; out.push({ ...s, ...l, id: s.id, srv: true, answered: s.answered || l.answered, duration: s.duration || l.duration, customer: l.customer || s.customer, outcome: l.outcome || s.outcome }); }
       else out.push(s);
     });
     local.forEach((l, k) => { if (!used.has(k)) out.push(l); });
@@ -4061,12 +4095,10 @@ const NQLog = {
   act(h, nm) {
     this._h = h; $("laName").textContent = nm || h.number; $("laNum").textContent = nm ? h.number : "";
     const I = { call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>', wa: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>', save: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-3.5 3-6 7-6s7 2.5 7 6M19 8v6M16 11h6"/>', dial: '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/>' };
-    I.rec = '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>';
     const B = [["اتصال", "call", () => { $("dialNum").textContent = h.number; window._pickedName = nm; show("scrDial"); NQPhone.call(h.number); }],
       ["واتساب", "wa", () => NQWA.open(h.number, nm)],
       [NQBook.get(h.number) ? "بيانات الرقم" : "حفظ / مسح", "save", () => NQBook.open(h.number, { log: h, name: nm })],
       ["على شاشة الاتصال", "dial", () => { $("dialNum").textContent = h.number; window._pickedName = nm; $("dialErr").textContent = ""; show("scrDial"); }]];
-    if (h.srv && h.id && h.answered && (h.duration || 0) > 0) B.push(["اسمع المكالمة", "rec", () => NQRec.play(h, nm)]);   // تسجيل مكالمته هو بس
     const g = $("laBtns"); g.innerHTML = "";
     B.forEach(([t, k, fn]) => { const b = document.createElement("button"); b.innerHTML = `<svg viewBox="0 0 24 24">${I[k]}</svg><span>${t}</span>`; b.onclick = () => { $("logAct").classList.remove("on"); fn(); }; g.appendChild(b); });
     $("logAct").classList.add("on");
@@ -4093,10 +4125,13 @@ const NQLog = {
       const sub = [h.direction === "in" ? (miss ? "فايتة" : "واردة") : "صادرة"];
       if (h.answered && h.duration) sub.push(fmtDur(h.duration)); else if (!h.answered && h.direction === "out") sub.push("لم يرد");
       if (h.outcome) sub.push(h.outcome); if (h.via === "sim") sub.push("من شريحتي");
-      row.innerHTML = `<span class="v-dot ${k}"><svg viewBox="0 0 24 24">${k === "out" ? OUT : k === "in" ? IN : MISS}</svg></span><div class="t"><b></b><small></small></div><div class="tm">${t.toTimeString().slice(0, 5)}</div>`;
+      const rec = NQRec.can(h) && !(this._noRec && this._noRec.has(h.id));
+      row.innerHTML = `<span class="v-dot ${k}"><svg viewBox="0 0 24 24">${k === "out" ? OUT : k === "in" ? IN : MISS}</svg></span><div class="t"><b></b><small></small></div>${rec ? NQRec.btn(h) : ""}<div class="tm">${t.toTimeString().slice(0, 5)}</div>`;
+      if (rec) row.querySelector(".v-play").onclick = ev => { ev.stopPropagation(); NQRec.toggle(h); };
       row.querySelector("b").textContent = nm || h.number; row.querySelector("small").textContent = (nm ? h.number + " · " : "") + sub.join(" · ");
-      row.onclick = () => this.act(h, nm);
+      row.onclick = () => { if (NQRec.cur) return; this.act(h, nm); };   // وانت بتسمع: الصف مايفتحش قايمة
       grp.appendChild(row);
+      if (NQRec.cur && NQRec.cur.id === h.id) { const w = document.createElement("div"); w.innerHTML = NQRec.bar(); grp.appendChild(w.firstChild); setTimeout(() => NQRec.paint(), 0); }
     });
   }
 };
