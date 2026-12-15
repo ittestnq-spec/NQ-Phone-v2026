@@ -982,11 +982,21 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   <div class="note" style="margin-bottom:14px">كل الاعتراضات اللي الـ AI لقاها في المكالمات المتحللة، متجمّعة حسب النوع: بتتكرر قد إيه، الموظفين بيحلّوها بنسبة كام، وأحسن ردود اتقالت فعلًا (تنفع تدريب للفريق كله).</div>
   <div id="obBox"></div>
 </div>
+<style>
+/* تبويب الرسايل: خط أكبر ومربعات أوضح */
+#p-sms .filters{gap:10px;align-items:center}
+#p-sms .filters select,#p-sms .filters input{height:44px;font-size:15px;padding:0 12px;border-radius:10px}
+#p-sms .filters .btn{height:44px;font-size:15px;padding:0 20px}
+#p-sms table{font-size:15.5px}
+#p-sms th{font-size:14.5px;padding:12px 10px}
+#p-sms td{padding:12px 10px;line-height:1.7;vertical-align:top}
+#p-sms td .muted{font-size:13px!important}
+</style>
 <div class="page" id="p-sms">
   <div class="filters">
     <select id="smspExt" onchange="loadSmsPage()" style="width:auto;min-width:220px"><option value="">كل الخطوط</option></select>
     <input id="smspQ" placeholder="دوّر في الرسالة أو الراسل أو رقم الخط أو التحويلة…" style="flex:1;min-width:200px" oninput="clearTimeout(window._smspT);window._smspT=setTimeout(loadSmsPage,350)">
-    <button class="btn o sm" onclick="loadSmsPage()">⟳ تحديث</button>
+    <button class="btn o" onclick="loadSmsPage()">⟳ تحديث</button>
   </div>
   <div class="note" style="margin-bottom:14px">آخر الرسايل اللي وصلت على شرايح أجهزة الاتصال — برقم الخط والتحويلة والموظف. كل موظف بيشوف رسايل خطه بس (هنا ومن التطبيق ← المزيد ← رسايل شريحتي)، والمدير بيشوف كله.</div>
   <div class="card"><div class="tw" id="smspBody"><div class="muted" style="padding:14px">—</div></div></div>
