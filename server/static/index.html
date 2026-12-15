@@ -561,6 +561,7 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   </div></div>
   <div class="tab" data-p="diag">🩺 صحة الأجهزة <span class="tcount" id="dgCount"></span></div>
   <div class="tab" data-p="netq">📶 جودة الشبكة <span class="tcount" id="nqCount"></span></div>
+  <div class="tab" data-p="sms">📩 الرسايل <span class="tcount" id="smsCount"></span></div>
   <div class="tab" data-p="set">⚙️ الإعدادات</div>
 </div>
 </div>
@@ -980,6 +981,15 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   </div>
   <div class="note" style="margin-bottom:14px">كل الاعتراضات اللي الـ AI لقاها في المكالمات المتحللة، متجمّعة حسب النوع: بتتكرر قد إيه، الموظفين بيحلّوها بنسبة كام، وأحسن ردود اتقالت فعلًا (تنفع تدريب للفريق كله).</div>
   <div id="obBox"></div>
+</div>
+<div class="page" id="p-sms">
+  <div class="filters">
+    <select id="smspExt" onchange="loadSmsPage()" style="width:auto;min-width:220px"><option value="">كل الخطوط</option></select>
+    <input id="smspQ" placeholder="دوّر في الرسالة أو الراسل أو رقم الخط أو التحويلة…" style="flex:1;min-width:200px" oninput="clearTimeout(window._smspT);window._smspT=setTimeout(loadSmsPage,350)">
+    <button class="btn o sm" onclick="loadSmsPage()">⟳ تحديث</button>
+  </div>
+  <div class="note" style="margin-bottom:14px">آخر الرسايل اللي وصلت على شرايح أجهزة الاتصال — برقم الخط والتحويلة والموظف. كل موظف بيشوف رسايل خطه بس (هنا ومن التطبيق ← المزيد ← رسايل شريحتي)، والمدير بيشوف كله.</div>
+  <div class="card"><div class="tw" id="smspBody"><div class="muted" style="padding:14px">—</div></div></div>
 </div>
 <div class="page" id="p-set">
   <div class="set-grid">
@@ -1455,6 +1465,27 @@ function openRec(i){
 /* الشاشة تتقفل بس لو الضغطة بدأت وخلصت على الخلفية الغامقة نفسها — مش على شريط التمرير ولا سحب من جوه الصندوق */
 let MDOWN=null; document.addEventListener('mousedown',e=>{MDOWN={t:e.target,x:e.clientX,y:e.clientY}},true);
 /* ===================== 📩 رسايل الشرايح ===================== */
+/* تبويب «الرسايل»: آخر الرسايل من كل الخطوط — رقم الخط + التحويلة + الموظف (الموظف بيشوف خطه بس) */
+function smsLocal(n){const d=String(n||'').replace(/\D/g,'');return d.length===12&&d.startsWith('966')?'0'+d.slice(3):(n||'');}
+async function loadSmsPage(first){const b=$('smspBody');
+  try{const sel=$('smspExt'),p=new URLSearchParams({ext:sel.value,q:$('smspQ').value.trim(),limit:300});
+    const j=await (await fetch(API_BASE+'/sms?'+p,{cache:'no-store'})).json();
+    if(first||sel.options.length<2){const cur=sel.value;sel.innerHTML='<option value="">كل الخطوط</option>'+(j.exts||[]).map(x=>`<option value="${esc(x.ext)}">${x.line?esc(x.line)+' — ':''}${esc(x.ext)}${x.name?' '+esc(x.name):''} (${x.n})</option>`).join('');sel.value=cur;}
+    const it=j.items||[];
+    try{localStorage.setItem('nqSmsSeen',it[0]?it[0].at:'');}catch(e){} $('smsCount').textContent='';
+    b.innerHTML=it.length?`<table><thead><tr><th>الوقت</th><th>الخط</th><th>التحويلة</th><th>من</th><th>الرسالة</th></tr></thead><tbody>${it.map(x=>`<tr>
+      <td style="white-space:nowrap">${esc(dgTime(x.at))}</td>
+      <td class="ltr" style="direction:ltr;white-space:nowrap;font-weight:600">${x.line?esc(x.line):'<span class="muted">—</span>'}</td>
+      <td style="white-space:nowrap">${x.ext?`<b>${esc(x.ext)}</b>${x.name?' '+esc(x.name):''}`:'<span class="muted">مش متربوطة</span>'}<div class="muted" style="font-size:11.5px">${esc(x.device)} · بورت ${esc(x.port)}</div></td>
+      <td class="ltr" style="direction:ltr;white-space:nowrap">${esc(smsLocal(x.from))}</td>
+      <td style="white-space:pre-wrap;word-break:break-word;min-width:260px">${esc(x.text)}</td></tr>`).join('')}</tbody></table>`
+      :`<div class="muted" style="padding:14px">${$('smspQ').value||$('smspExt').value?'مفيش رسايل بالبحث ده':'لسه مفيش رسايل وصلت.'}</div>`;
+  }catch(e){b.innerHTML='<div class="muted" style="padding:14px">✖ مش قادر أجيب الرسايل</div>';}}
+/* عدد الرسايل الجديدة على التبويب — كل دقيقة */
+async function smsBadge(){try{if($('p-sms')&&$('p-sms').classList.contains('active')){loadSmsPage();return;}
+  const j=await (await fetch(API_BASE+'/sms?limit=100',{cache:'no-store'})).json();let seen='';try{seen=localStorage.getItem('nqSmsSeen')||'';}catch(e){}
+  const n=(j.items||[]).filter(x=>x.at>seen).length;$('smsCount').textContent=seen&&n?n:'';}catch(e){}}
+setTimeout(smsBadge,4000);setInterval(smsBadge,60000);
 async function smsOpen(){$('smsModal').classList.add('show');await smsLoad(true);
   try{const j=await (await fetch(API_BASE+'/ops/gw-events',{cache:'no-store'})).json();$('smsUrls').innerHTML=(j.urls||[]).map(u=>`<div>${esc(u.device)}: ${esc(u.url)}</div>`).join('')||'—';}catch(e){$('smsUrls').textContent='—';}}
 async function smsLoad(first){const b=$('smsBody');
@@ -1694,6 +1725,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   if(t.dataset.p==='ins')loadIns();
   if(t.dataset.p==='train')loadTrain();
   if(t.dataset.p==='netq')loadNetq();
+  if(t.dataset.p==='sms')loadSmsPage(true);
   if(t.dataset.p==='obj')loadObj();
   if(t.dataset.p==='set')plLoad();
   if(t.dataset.p==='cb')loadCb();

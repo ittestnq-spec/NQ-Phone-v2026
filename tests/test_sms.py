@@ -72,3 +72,15 @@ r = ac.post("/app/gw-event", params={"d": "2", "k": O.gw_key()},
 ok(r.json().get("sms") == 1, "raw newline inside text accepted")
 ok("رسالة طويلة" not in str(O._jload("gw_events.json", [])), "big push text not in event log")
 print("ALL OK (4.60)")
+
+# 4.61: رقم الخط جنب كل رسالة — من حالة الشرايح أو من بيانات الموظف
+S.CTX.update(lines=lambda: {})
+S.ingest(2, {"sn": "x", "register": [{"port": 1, "number": "966566152702", "status": "up"}]})
+app2 = FastAPI(); app2.include_router(S.router); c2 = TestClient(app2)
+S.ingest(2, {"sms": [{"port": 1, "number": "STC", "text": "line test"}]})
+j = c2.get("/api/sms", params={"q": "line test"}).json()
+ok(j["items"][0]["line"] == "0566152702" and j["items"][0]["ext"] == "202", "SIM number from register event shown as 05…")
+S.CTX.update(lines=lambda: {"202": "+966500000001"}, check_ext=lambda e, p: p == "pw" + e)
+ok(c2.get("/api/sms", params={"q": "0500000001"}).json()["items"][0]["line"] == "0500000001", "employee line wins + searchable")
+ok(c2.post("/app/sms", json={"ext": "202", "password": "pw202"}).json()["line"] == "0500000001", "app gets own line number")
+print("ALL OK (4.61)")
