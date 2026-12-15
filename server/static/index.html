@@ -1470,7 +1470,8 @@ function smsLocal(n){const d=String(n||'').replace(/\D/g,'');return d.length===1
 async function loadSmsPage(first){const b=$('smspBody');
   try{const sel=$('smspExt'),p=new URLSearchParams({ext:sel.value,q:$('smspQ').value.trim(),limit:300});
     const j=await (await fetch(API_BASE+'/sms?'+p,{cache:'no-store'})).json();
-    if(first||sel.options.length<2){const cur=sel.value;sel.innerHTML='<option value="">كل الخطوط</option>'+(j.exts||[]).map(x=>`<option value="${esc(x.ext)}">${x.line?esc(x.line)+' — ':''}${esc(x.ext)}${x.name?' '+esc(x.name):''} (${x.n})</option>`).join('');sel.value=cur;}
+    /* القايمة بتتبني من جديد كل تحديث — عشان أي خط وصله رسالة بعد فتح الصفحة يظهر فيها (مش وإنت فاتحها) */
+    if(document.activeElement!==sel){const cur=sel.value;sel.innerHTML='<option value="">كل الخطوط</option>'+(j.exts||[]).map(x=>`<option value="${esc(x.ext)}">${x.line?esc(x.line)+' — ':''}${esc(x.ext)}${x.name?' '+esc(x.name):''} (${x.n})</option>`).join('');sel.value=cur;}
     const it=j.items||[];
     try{localStorage.setItem('nqSmsSeen',it[0]?it[0].at:'');}catch(e){} $('smsCount').textContent='';
     b.innerHTML=it.length?`<table><thead><tr><th>الوقت</th><th>الخط</th><th>التحويلة</th><th>من</th><th>الرسالة</th></tr></thead><tbody>${it.map(x=>`<tr>
@@ -1491,7 +1492,7 @@ async function smsOpen(){$('smsModal').classList.add('show');await smsLoad(true)
 async function smsLoad(first){const b=$('smsBody');
   try{const sel=$('smsExt'),p=new URLSearchParams({ext:sel.value,q:$('smsQ').value.trim()});
     const j=await (await fetch(API_BASE+'/sms?'+p,{cache:'no-store'})).json();
-    if(first||sel.options.length<2){const cur=sel.value;sel.innerHTML='<option value="">كل الشرايح</option>'+(j.exts||[]).map(x=>`<option value="${esc(x.ext)}">${esc(x.ext)}${x.name?' — '+esc(x.name):''} (${x.n})</option>`).join('');sel.value=cur;}
+    if(document.activeElement!==sel){const cur=sel.value;sel.innerHTML='<option value="">كل الشرايح</option>'+(j.exts||[]).map(x=>`<option value="${esc(x.ext)}">${esc(x.ext)}${x.name?' — '+esc(x.name):''} (${x.n})</option>`).join('');sel.value=cur;}
     const it=j.items||[];
     b.className='';b.innerHTML=it.length?`<table class="tbl" style="width:100%"><thead><tr><th>الوقت</th><th>الشريحة</th><th>من</th><th>الرسالة</th></tr></thead><tbody>${it.map(x=>`<tr>
       <td style="white-space:nowrap">${esc(dgTime(x.at))}</td>
