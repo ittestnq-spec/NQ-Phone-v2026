@@ -562,6 +562,7 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
   <div class="tab" data-p="diag">🩺 صحة الأجهزة <span class="tcount" id="dgCount"></span></div>
   <div class="tab" data-p="netq">📶 جودة الشبكة <span class="tcount" id="nqCount"></span></div>
   <div class="tab" data-p="sms">📩 الرسايل <span class="tcount" id="smsCount"></span></div>
+  <a class="tab" href="m" target="_blank" rel="noopener" style="text-decoration:none" title="أداء المناديب — يومي / شهري + طباعة جدول">📊 تقرير الأداء</a>
   <div class="tab" data-p="set">⚙️ الإعدادات</div>
 </div>
 </div>
@@ -1723,7 +1724,7 @@ function grpSync(){document.querySelectorAll('.tgrp').forEach(g=>{const a=g.quer
 document.querySelectorAll('.tgbtn').forEach(b=>b.onclick=e=>{const g=b.parentNode, o=g.classList.contains('open');document.querySelectorAll('.tgrp').forEach(x=>x.classList.remove('open'));if(!o)g.classList.add('open');e.stopPropagation();});
 document.addEventListener('click',e=>{if(!e.target.closest('.tgrp'))document.querySelectorAll('.tgrp').forEach(x=>x.classList.remove('open'))});
 new MutationObserver(grpSync).observe(document.querySelector('.tabs'),{subtree:true,childList:true,characterData:true});
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+document.querySelectorAll('.tab[data-p]').forEach(t=>t.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');
   document.querySelectorAll('.tgrp').forEach(x=>x.classList.remove('open'));grpSync();
   if(document.querySelector('.tgrp:hover'))document.activeElement&&document.activeElement.blur();
