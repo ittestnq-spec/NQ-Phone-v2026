@@ -147,14 +147,14 @@ async def app_login(request: Request):
     ok = False
     if ext:
         rec = users[ext]
-        ok = bool(rec.get("hash")) and hmac.compare_digest(_hash(pw, rec["salt"]), rec["hash"])
+        ok = bool(rec.get("hash")) and hmac.compare_digest(await run_in_threadpool(_hash, pw, rec["salt"]), rec["hash"])
     elif user.isdigit():
         # تحويلة من غير حساب: الدخول القديم برقمها وباسوردها لسه شغال
         if user in users:
             ok = False
         else:
             ext = user
-            ok = CTX["check_ext"](user, pw)
+            ok = await run_in_threadpool(CTX["check_ext"], user, pw)
     if not ok:
         FAILS[key].append(now); FAILS[ikey].append(now)
         if user.isdigit() and user in users:
@@ -173,7 +173,7 @@ async def app_login(request: Request):
                 _save(users)
         return JSONResponse({"ext": ext, "password": tok, "simOnly": True, "username": users[ext].get("username", ext),
                              "name": CTX["names"]().get(ext, "")}, headers=HDR)
-    secret = CTX["sip_secret"](ext)
+    secret = await run_in_threadpool(CTX["sip_secret"], ext)   # قاعدة بيانات السنترال بره الـ event loop
     if not secret:
         raise HTTPException(404, "التحويلة مش موجودة في السنترال")
     return JSONResponse({"ext": ext, "password": secret, "username": users.get(ext, {}).get("username", ext),
@@ -185,7 +185,7 @@ async def app_password(request: Request):
     """المندوب يغيّر كلمة سر حسابه من التطبيق"""
     body = await request.json()
     ext, sip = str(body.get("ext") or ""), str(body.get("password") or "")
-    if not CTX["check_ext"](ext, sip):
+    if not await run_in_threadpool(CTX["check_ext"], ext, sip):
         raise HTTPException(401, "سجّل دخول تاني")
     old, new = str(body.get("old") or ""), str(body.get("new") or "")
     with LOCK:

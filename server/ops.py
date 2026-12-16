@@ -1045,7 +1045,7 @@ async def app_inbox_done(request: Request):
     """المندوب يقفل مهمة يدوي (أو يرجّعها)"""
     b = await request.json()
     ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
+    if not await run_in_threadpool(CTX["check_ext"], ext, pw):
         return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
     mark_done(str(b.get("kind") or ""), str(b.get("key") or ""), ext, bool(b.get("undo")))
     return JSONResponse({"ok": True}, headers=HDR)

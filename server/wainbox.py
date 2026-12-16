@@ -627,7 +627,7 @@ def api_media(mid: int):
 async def _auth(request: Request):
     b = await request.json()
     ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not CTX["check_ext"](ext, pw):
+    if not await run_in_threadpool(CTX["check_ext"], ext, pw):
         raise HTTPException(401, "سجّل دخول تاني")
     return b, ext
 
@@ -672,7 +672,7 @@ async def app_send(request: Request):
 async def app_upload(request: Request):
     q = request.query_params
     ext, pw = request.headers.get("x-ext", ""), urllib.parse.unquote(request.headers.get("x-pass", ""))
-    if not CTX["check_ext"](ext, pw):
+    if not await run_in_threadpool(CTX["check_ext"], ext, pw):
         raise HTTPException(401, "سجّل دخول تاني")
     phone = digits(q.get("phone"))
     _mine(phone, ext)
