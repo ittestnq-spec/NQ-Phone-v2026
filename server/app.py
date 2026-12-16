@@ -1545,6 +1545,9 @@ TODO.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e
 import clientver as CV  # noqa: E402  — إجبار المناديب على آخر نسخة (أندرويد/ويندوز/آيفون)
 app.include_router(CV.router)
 CV.CTX.update(dir=DATA_DIR, scope=lambda: SCOPE.get())
+import book as BOOK  # noqa: E402  — الأرقام المحفوظة للمندوب: نسخة على السيرفر (ماتضيعش لو التطبيق اتمسح)
+app.include_router(BOOK.router)
+BOOK.CTX.update(dir=DATA_DIR, check_ext=lambda e, p: check_ext_password(e, p), notes=lambda a, b: load_notes(a, b))
 import sms as SMS  # noqa: E402  — رسايل الشرايح: الموظف يشوف شريحته، والمدير يشوف كله
 app.include_router(SMS.router)
 SMS.CTX.update(dir=DATA_DIR, tz=TZ, check_ext=lambda e, p: check_ext_password(e, p), scope=lambda: SCOPE.get(),

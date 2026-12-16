@@ -1900,6 +1900,7 @@ const NQSms = {
   }
 };
 setTimeout(() => NQSms.poll(true), 6000);
+setTimeout(() => NQBook.sync(), 4000);   // الأرقام المحفوظة من السيرفر
 setInterval(() => { if (document.visibilityState === "visible") NQSms.poll(); }, 120000);
 /* ===== بياناتي: التحويلة + رقم الشريحة + الجهاز والبورت ===== */
 const NQMe = {
@@ -2355,12 +2356,39 @@ const NQBook = {
     if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { toast("الإيميل مش مظبوط"); $("bkMail").focus(); return; }
     const b = this.all(); const k = this.key(this.cur.number);
     b[k] = { number: this.cur.number, name: name.slice(0, 80), company: $("bkCo").value.trim().slice(0, 80), email: mail.slice(0, 120), note: $("bkNote").value.trim().slice(0, 500), at: Date.now() };
-    store.set("nq_book", b); toast("✓ اتحفظ الرقم"); this._done(); this.close();
+    store.set("nq_book", b); toast("✓ اتحفظ الرقم"); this._done(); this.close(); this.push();
   },
   remove() {
     if (!this.cur) return; const b = this.all(); const k = this.key(this.cur.number);
     if (!b[k]) return; if (!confirm("تمسح الرقم ده من الأرقام المحفوظة؟")) return;
-    delete b[k]; store.set("nq_book", b); toast("اتمسح الرقم المحفوظ"); this._done(); this.close();
+    delete b[k]; store.set("nq_book", b); toast("اتمسح الرقم المحفوظ"); this._done(); this.close(); this.push();
+  },
+  /* نسخة على السيرفر: بعد أي حفظ/مسح بنرفع الدفتر كله، ولما التطبيق يفتح بنجيبه وندمجه —
+     عشان الأرقام ماتضيعش لو التطبيق اتمسح أو الموبايل اتغيّر */
+  async _api(body) {
+    const c = NQOwner.creds(); if (!c) return null;
+    const r = await fetch(CONFIG.api + "/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...c, ...body }) });
+    return r.ok ? r.json() : null;
+  },
+  push() { clearTimeout(this._pt); this._pt = setTimeout(() => { this._api({ action: "put", book: this.all() }).catch(() => {}); }, 800); },
+  async sync() {
+    try {
+      const j = await this._api({ action: "get" }); if (!j) return;
+      const local = this.all(), n0 = Object.keys(local).length;
+      if (j.book) {
+        const m = { ...j.book };
+        for (const [k, v] of Object.entries(local)) if (!m[k] || (v.at || 0) >= (m[k].at || 0)) m[k] = v;   // الأحدث يكسب
+        store.set("nq_book", m);
+        const n1 = Object.keys(m).length;
+        if (n1 !== Object.keys(j.book).length || n0 !== n1) this.push();
+        if (n1 > n0 && n0 === 0) toast(`✓ رجعتلك ${n1} رقم محفوظ`);
+      } else {
+        const add = j.fromNotes || {}, m = { ...add, ...local }, na = Object.keys(m).length - n0;
+        store.set("nq_book", m); this.push();
+        if (na > 0) toast(`✓ رجّعنا ${na} رقم من ملخصات مكالماتك`);
+      }
+      try { NQWho.cache = {}; } catch (e) {} try { if ($("scrLog").classList.contains("on")) NQLog.render(); } catch (e) {}
+    } catch (e) {}
   },
   hideLog() {
     if (!this.cur || !this.cur.log) return; if (!confirm("تمسح المكالمة دي من السجل على الجهاز ده؟")) return;
@@ -2734,7 +2762,7 @@ const NQPhone = {
       connection_recovery_min_interval: 2, connection_recovery_max_interval: 30
     });
     this.ua = ua;
-    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} try { NQExt.onReady(); } catch (e) {} });
+    ua.on("registered", () => { if (ua !== this.ua) return; this._authFails = 0; NQGuard.onReg(); if (!ua._nqReg) { ua._nqReg = 1; NQDiag.add("reg"); } this._err("متصل ✓"); this._reg(true); NQNotes.flush(); NQInbox.poll(); try { NQPush.onReg(); } catch (e) {} try { NQExt.onReady(); } catch (e) {} try { if (!NQBook._synced) { NQBook._synced = 1; NQBook.sync(); } } catch (e) {} });
     ua.on("unregistered", () => { if (ua === this.ua) { ua._nqReg = 0; NQDiag.add("unreg"); this._reg(false); } });
     ua.on("connected", () => { if (ua !== this.ua) return; if (ua._nqDown) { NQDiag.add("ws_up", "", { down: Date.now() - ua._nqDown }); ua._nqDown = 0; } try { NQCont.onConnected(); } catch (e) {} });
     ua.on("registrationFailed", e => { if (ua !== this.ua) return;
