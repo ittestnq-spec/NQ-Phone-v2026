@@ -219,10 +219,15 @@ function mkView(url, kind) {
       if (wc.isDestroyed() || !wc._nqHung) return;
       if (kind === "phone" && callActive) { wc._nqHangT = setTimeout(check, 10000); return; }
       diag("reload", kind + " after hang " + Math.round((Date.now() - wc._nqHung) / 1000) + "s");
-      wc._nqHung = 0; try { wc.reload(); } catch (z) {}
+      // 2.8.6: الصفحة المعلقة مابتردش على reload — بنقفل الـ renderer بالقوة، و render-process-gone فوق بيرجّعها
+      wc._nqHung = 0; try { wc.forcefullyCrashRenderer(); } catch (z) { try { wc.reload(); } catch (y) {} }
     };
     wc._nqHangT = setTimeout(check, 20000);
   });
+  /* 2.8.6: صفحة التليفون فيها beforeunload (بيمنع الخروج بالغلط في المتصفح). جوه البرنامج ده كان بيمنع
+     «خروج» و«إعادة تحميل» وإصلاح التعليق — فالبرنامج يفضل مفتوح ومايتقفلش غير من Task Manager.
+     دلوقتي: بنتجاهله دايمًا، إلا لو فيه مكالمة شغالة وإحنا مش بنقفل البرنامج. */
+  wc.on("will-prevent-unload", (e) => { if (quitting || !callActive) e.preventDefault(); });
   wc.on("responsive", () => { if (!wc._nqHung) return; const ms = Date.now() - wc._nqHung; wc._nqHung = 0; clearTimeout(wc._nqHangT); diag("responsive", kind, { ms }); });
   if (kind === "phone") wc.on("did-finish-load", () => { phoneLoadedAt = Date.now(); setTimeout(diagToPage, 3000); setTimeout(stuckCallCheck, 3000); if (pendingDial) setTimeout(() => dialFromCrm(pendingDial), 800); });
   hotkeys(wc);
@@ -680,5 +685,9 @@ async function installUpdate() {
 app.whenReady().then(() => { setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 30 * 60 * 1000); });
 
 
-app.on("before-quit", () => { quitting = true; });
+app.on("before-quit", () => {
+  quitting = true;
+  // 2.8.6: لو حاجة علّقت الخروج (صفحة معلقة / خدمة مابتردش) — نخرج بالقوة بعد 4 ثواني بدل Task Manager
+  if (!app._nqExitT) app._nqExitT = setTimeout(() => { diag("main_err", "quit stuck → force exit"); app.exit(0); }, 4000);
+});
 app.on("window-all-closed", () => { /* بيفضل شغّال في الأيقونة */ });
