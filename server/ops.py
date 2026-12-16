@@ -53,19 +53,36 @@ def _jsave(name, data):
 
 
 _CC: dict = {}
+_CC_LOCKS: dict = {}
+_CC_GUARD = threading.Lock()
 
 
 def calls_c(d1: dt.date, d2: dt.date) -> list:
-    """المكالمات مع كاش 30 ثانية (التطبيقات بتسأل كل دقيقة)"""
+    """المكالمات مع كاش (التطبيقات بتسأل كل دقيقة).
+    حساب واحد بس لكل فترة في نفس الوقت: لو فيه حساب شغّال والنسخة القديمة موجودة → ناخدها على طول،
+    ولو مفيش نسخة → نستنى نفس الحساب بدل ما نعيده. قبل كده كل مندوب كان بيبدأ حساب 45 يوم لوحده
+    (آلاف المكالمات + ملفات)، فكل الـ threads اتملت والسيرفر كله علّق."""
     k = (d1, d2)
+    ttl = 30 if (d2 - d1).days < 3 else 120
     hit = _CC.get(k)
-    if hit and time.time() - hit[0] < 30:
+    if hit and time.time() - hit[0] < ttl:
         return hit[1]
-    v = CTX["calls"](d1, d2)
-    if len(_CC) > 20:
-        _CC.clear()
-    _CC[k] = (time.time(), v)
-    return v
+    with _CC_GUARD:
+        lk = _CC_LOCKS.setdefault(k, threading.Lock())
+    if not lk.acquire(blocking=hit is None):   # فيه حد بيحسب دلوقتي ومعانا نسخة قديمة
+        return hit[1]
+    try:
+        hit = _CC.get(k)   # يمكن اتحسبت وإحنا مستنيين
+        if hit and time.time() - hit[0] < ttl:
+            return hit[1]
+        v = CTX["calls"](d1, d2)
+        if len(_CC) > 20:
+            for old in sorted(_CC, key=lambda x: _CC[x][0])[:len(_CC) - 15]:
+                _CC.pop(old, None)
+        _CC[k] = (time.time(), v)
+        return v
+    finally:
+        lk.release()
 
 
 def settings() -> dict:

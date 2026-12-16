@@ -35,3 +35,23 @@ ths = [threading.Thread(target=OWN._history) for _ in range(10)]
 [t.start() for t in ths]; [t.join() for t in ths]
 ok(n["v"] == 2, f"history refreshed once for 10 parallel requests (queries={n['v']})")
 print("ALL OK")
+
+# 4.67: حساب المكالمات (calls_c) مرة واحدة بس مهما كان عدد المناديب اللي بيسألوا مع بعض
+import datetime as dt  # noqa: E402
+import ops as O  # noqa: E402
+m = {"v": 0}
+def heavy_calls(a, b):
+    m["v"] += 1; time.sleep(0.6); return [{"id": m["v"]}]
+O.CTX["calls"] = heavy_calls
+d2 = dt.date(2026, 12, 16); d1 = d2 - dt.timedelta(days=45)
+res = []
+ths = [threading.Thread(target=lambda: res.append(O.calls_c(d1, d2))) for _ in range(20)]
+t0 = time.time(); [t.start() for t in ths]; [t.join() for t in ths]
+ok(m["v"] == 1 and len(res) == 20, f"20 parallel first loads → 1 heavy query (got {m['v']})")
+O._CC[(d1, d2)] = (time.time() - 999, [{"id": "old"}])   # قديم
+res.clear()
+ths = [threading.Thread(target=lambda: res.append(O.calls_c(d1, d2))) for _ in range(20)]
+[t.start() for t in ths]; [t.join() for t in ths]
+ok(m["v"] == 2, f"stale cache: 1 refresh for 20 requests (total {m['v']})")
+ok(sum(1 for r in res if r == [{"id": "old"}]) >= 15, "others served the old copy instantly")
+print("ALL OK (4.67)")
