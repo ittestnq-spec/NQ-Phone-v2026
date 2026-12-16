@@ -1560,6 +1560,15 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; fo
 <div class="sheet-bg" id="logAct" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="sheet"><h3 id="laName"></h3><div class="n" id="laNum"></div><div class="moregrid" id="laBtns"></div></div>
 </div>
+<div id="updWall" style="display:none;position:fixed;inset:0;z-index:99999;background:var(--v-bg,#f4f6f8);align-items:center;justify-content:center;padding:24px;text-align:center">
+  <div style="max-width:360px;width:100%">
+    <div style="font-size:54px;line-height:1">⬆️</div>
+    <h2 style="margin:14px 0 8px">لازم تحدّث البرنامج</h2>
+    <div class="muted" style="font-size:14.5px;line-height:1.8">فيه نسخة جديدة من NQ Phone، ومش هينفع تكمّل بالنسخة القديمة.<br>نسختك: <b class="ltr" id="updCur" style="direction:ltr"></b> — آخر نسخة: <b class="ltr" id="updNew" style="direction:ltr"></b></div>
+    <button class="btn" id="updBtn" style="margin-top:20px;width:100%;height:52px;font-size:17px" onclick="NQForce.open()">⬇️ نزّل آخر نسخة</button>
+    <div class="muted" id="updHint" style="font-size:12.5px;margin-top:12px;line-height:1.7"></div>
+  </div>
+</div>
 <div class="sheet-bg" id="moreSheet" onclick="if(event.target===this)NQMore.close()">
   <div class="sheet"><h3>المزيد</h3><div class="moregrid" id="moreGrid"></div></div>
 </div>
@@ -1765,6 +1774,45 @@ setInterval(() => { if (document.visibilityState === "visible") try { NQGoals.lo
 document.addEventListener("DOMContentLoaded", () => { const p = document.documentElement.dataset.themePref || "light"; document.querySelectorAll(".thm button").forEach(b => b.classList.toggle("sel", b.dataset.t === p)); });
 setInterval(() => { NQTodo.remind(); NQTodo.render(); }, 30000);
 setInterval(() => { if (document.visibilityState === "visible") NQTodo.sync(); }, 300000);
+/* ===== ⬆️ إجبار التحديث: البرنامج بيسأل السيرفر عن آخر نسخة — لو نسخته أقدم بيقفل الشاشة لحد ما يحدّث
+   (أندرويد ← APK، ويندوز ← EXE، آيفون ← رابط TestFlight من اللوحة). وقت المكالمة مابيقفلش — بيستنى لما تخلص ===== */
+const NQForce = {
+  shown: false, need: null,
+  plat() {
+    try { if (IS_APP && Android.appVersion) return ["android", String(Android.appVersion())]; } catch (e) {}
+    try { if (window.NQDesk && NQDesk.version) return ["windows", String(NQDesk.version())]; } catch (e) {}
+    try { if (window.NQiOS && NQiOS.version) return ["ios", String(NQiOS.version)]; } catch (e) {}
+    return null;
+  },
+  vk(v) { const m = String(v || "").match(/\d+(?:\.\d+)*/); return m ? m[0].split(".").map(Number) : []; },
+  older(a, b) { const x = this.vk(a), y = this.vk(b); if (!x.length || !y.length) return false; for (let i = 0; i < Math.max(x.length, y.length); i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p < q; } return false; },
+  async check() {
+    const pl = this.plat(); if (!pl) return;
+    try {
+      const j = await (await fetch(CONFIG.api + "/client-version", { cache: "no-store" })).json();
+      const p = j[pl[0]] || {};
+      this.need = j.enforce && p.active && p.url && this.older(pl[1], p.latest) ? { cur: pl[1], latest: p.latest, url: p.url, plat: pl[0] } : null;
+    } catch (e) { return; }   // السيرفر مش راد: مانقفلش البرنامج
+    this.paint();
+  },
+  paint() {
+    const w = $("updWall"); if (!w) return;
+    const on = !!this.need && !NQPhone.session;   // وقت المكالمة: بعدين
+    if (on) {
+      $("updCur").textContent = this.need.cur; $("updNew").textContent = this.need.latest;
+      $("updHint").textContent = this.need.plat === "android" ? "بعد ما ينزل افتح الملف واختار «تثبيت» — النسخة الجديدة هتتسطّب فوق القديمة وحسابك زي ما هو."
+        : this.need.plat === "windows" ? "بعد ما ينزل شغّل الملف — هيتسطّب فوق القديم وحسابك زي ما هو."
+        : "افتح الرابط في TestFlight ودوس «Update»، وبعدين افتح البرنامج تاني.";
+    }
+    w.style.display = on ? "flex" : "none"; this.shown = on;
+  },
+  open() { const u = this.need && this.need.url; if (!u) return; try { if (IS_APP && Android.openUrl) return Android.openUrl(u); } catch (e) {} try { if (window.NQiOS) return NQiOS.post("open", u); } catch (e) {} window.open(u, "_blank"); }
+};
+setTimeout(() => NQForce.check(), 3000);
+setInterval(() => NQForce.check(), 30 * 60e3);
+setInterval(() => { if (NQForce.need) NQForce.paint(); }, 5000);   // بعد ما المكالمة تخلص تقفل تاني
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") NQForce.check(); });
+
 /* ===== 🎧 تسجيل المكالمة جوه السجل نفسه: زرار ▶ جنب كل مكالمة ليها تسجيل — بيشتغل تحت الصف مكانه
    وأي خروج من شاشة السجل (رجوع، تبويب تاني، مكالمة، التطبيق في الخلفية) بيوقفه. السيرفر بيتأكد إن المكالمة بتاعته ===== */
 const NQRec = {
@@ -2225,6 +2273,7 @@ function dialKey(d) {
 /* زرار الرجوع في الأندرويد: يقفل اللوحة المفتوحة، أو يرجع لشاشة الاتصال — ولو انت عليها يسأل تخرج */
 window.nqBack = function () {
   try {
+    if (NQForce.shown) return true;   // شاشة «لازم تحدّث»: الرجوع مايقفلهاش
     if (NQRec.cur) { NQRec.stop(); return true; }   // تسجيل شغّال: الرجوع بيوقفه الأول — ومن غير إيقافه ماتخرجش من الشاشة
     const sh = [...document.querySelectorAll(".sheet-bg.on")]; if (sh.length) { sh[sh.length - 1].classList.remove("on"); return true; }
     const cur = (document.querySelector(".screen.on") || {}).id || "";

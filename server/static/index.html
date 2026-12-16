@@ -1008,6 +1008,12 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
       <p class="muted">السنترال وأجهزة الشرايح وحالة كل شريحة، والمشاكل المفتوحة واللي اتحلّت، والنسخة الاحتياطية والمساحة والتنبيهات — في صفحة واحدة.</p>
       <div id="setHlSt" style="font-size:13.5px;font-weight:700"></div>
       <button class="btn" onclick="openHealth()">افتح حالة السيستم</button></div>
+    <div class="card set-c"><h3>⬆️ إجبار تحديث البرنامج</h3>
+      <p class="muted">أي مندوب يفتح نسخة قديمة من البرنامج تتقفل عليه الشاشة لحد ما ينزّل آخر نسخة (الرابط بيظهرله). بيبدأ بعد 20 دقيقة من التحديث عشان الملف يتبني.</p>
+      <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="cuOn" onchange="cuSave()"> الإجبار شغّال</label>
+      <div id="cuInfo" class="muted" style="font-size:13px;line-height:1.9"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><input id="cuIosMin" placeholder="أقل نسخة آيفون (مثال 1.1.0)" style="flex:1;min-width:140px"><input id="cuIosUrl" placeholder="رابط TestFlight" class="ltr" style="flex:2;min-width:180px;direction:ltr"></div>
+      <button class="btn o sm" style="margin-top:8px" onclick="cuSave()">حفظ الآيفون</button> <span id="cuMsg" class="muted" style="font-size:12.5px"></span></div>
     <div class="card set-c"><h3>📩 رسايل الشرايح</h3>
       <p class="muted">الرسايل اللي بتوصل على شرايح أجهزة الاتصال — كل رسالة باسم الموظف صاحب الشريحة. والموظف بيشوف رسايل شريحته بس من التطبيق.</p>
       <button class="btn" onclick="smsOpen()">افتح الرسايل</button></div>
@@ -1475,6 +1481,13 @@ function openRec(i){
 }
 /* الشاشة تتقفل بس لو الضغطة بدأت وخلصت على الخلفية الغامقة نفسها — مش على شريط التمرير ولا سحب من جوه الصندوق */
 let MDOWN=null; document.addEventListener('mousedown',e=>{MDOWN={t:e.target,x:e.clientX,y:e.clientY}},true);
+/* ===================== ⬆️ إجبار تحديث البرنامج ===================== */
+function cuPaint(j){$('cuOn').checked=!!j.enforce;$('cuIosMin').value=j.iosMin||'';$('cuIosUrl').value=j.iosUrl||'';const i=j.info||{};
+  const row=(t,x)=>`${t}: <b>${esc(x&&x.latest||'—')}</b> ${x&&x.active?'<span style="color:#0f7a6c">● بيتطبّق</span>':'<span class="muted">○ مش مفعّل'+(x&&x.latest&&j.enforce?' (لسه في مهلة البناء أو ناقصه رابط)':'')+'</span>'}`;
+  $('cuInfo').innerHTML=[row('🤖 أندرويد',i.android),row('🪟 ويندوز',i.windows),row('🍏 آيفون',i.ios)].join('<br>');}
+async function cuLoad(){try{if(!$('cuOn'))return;cuPaint(await (await fetch(API_BASE+'/client-update',{cache:'no-store'})).json());}catch(e){}}
+async function cuSave(){try{const r=await fetch(API_BASE+'/client-update',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enforce:$('cuOn').checked,iosMin:$('cuIosMin').value.trim(),iosUrl:$('cuIosUrl').value.trim()})});
+  const j=await r.json();if(!r.ok)throw new Error(j.detail||'مش متحفظ');cuPaint(j);$('cuMsg').textContent='✔ اتحفظ';}catch(e){$('cuMsg').textContent='✖ '+e.message;}}
 /* ===================== 📩 رسايل الشرايح ===================== */
 /* تبويب «الرسايل»: آخر الرسايل من كل الخطوط — رقم الخط + التحويلة + الموظف (الموظف بيشوف خطه بس) */
 function smsLocal(n){const d=String(n||'').replace(/\D/g,'');return d.length===12&&d.startsWith('966')?'0'+d.slice(3):(n||'');}
@@ -1740,6 +1753,7 @@ document.querySelectorAll('.tab[data-p]').forEach(t=>t.onclick=()=>{
   if(t.dataset.p==='sms')loadSmsPage(true);
   if(t.dataset.p==='obj')loadObj();
   if(t.dataset.p==='set')plLoad();
+  if(t.dataset.p==='set')cuLoad();
   if(t.dataset.p==='cb')loadCb();
   if(t.dataset.p==='tg')loadTg();
   if(t.dataset.p==='goals')loadGoals();
