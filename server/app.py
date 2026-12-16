@@ -555,15 +555,23 @@ def load_notes(d_from: dt.date, d_to: dt.date) -> list:
     return out
 
 
-def match_note(notes: list, ext: int, number: str, t: dt.datetime):
-    best, best_d = None, 15 * 60
+def note_index(notes: list) -> dict:
+    """الملخصات متفهرسة بـ (التحويلة، الرقم) — بدل ما كل مكالمة تلف على كل الملخصات
+    (45 يوم = آلاف المكالمات × آلاف الملخصات، وده كان بيعلّق السيرفر)"""
+    idx: dict = {}
     for n in notes:
-        if str(n.get("ext")) != str(ext) or _digits(n.get("number")) != _digits(number):
-            continue
         try:
             nt = dt.datetime.fromisoformat(n["started"].replace("Z", "+00:00"))
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, AttributeError):
             continue
+        idx.setdefault((str(n.get("ext")), _digits(n.get("number"))), []).append((nt, n))
+    return idx
+
+
+def match_note(notes, ext: int, number: str, t: dt.datetime):
+    best, best_d = None, 15 * 60
+    idx = notes if isinstance(notes, dict) else note_index(notes)
+    for nt, n in idx.get((str(ext), _digits(number)), ()):
         d = abs((nt - t).total_seconds())
         if d < best_d:
             best, best_d = n, d
@@ -809,7 +817,12 @@ def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
     for r in rows:
         groups.setdefault(r["linkedid"] or r["uniqueid"], []).append(r)
 
-    notes_all = load_notes(date_from - dt.timedelta(days=1), date_to + dt.timedelta(days=1))
+    notes_all = note_index(load_notes(date_from - dt.timedelta(days=1), date_to + dt.timedelta(days=1)))
+    try:   # ملفات التحليل: قايمة واحدة بدل 3 فحوصات على الهارد لكل مكالمة
+        _an = set(os.listdir(ANALYSIS_DIR))
+    except OSError:
+        _an = set()
+    _has = lambda name: name in _an  # noqa: E731
     out = []
     for g in groups.values():
         main = next((r for r in g if r["disposition"] == "ANSWERED"), g[-1])
@@ -828,10 +841,9 @@ def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
             customer=None,
             note=match_note(notes_all, ext, caller_number(main) if inbound else strip_prefix(main["dst"] or "", ext), t),
             hasRecording=bool(rec) and main["disposition"] == "ANSWERED",
-            analyzed=bool(rec) and (ANALYSIS_DIR / (stem(rec) + ".json")).exists(),
+            analyzed=bool(rec) and _has(stem(rec) + ".json"),
             rec=stem(rec) if rec else "",
-            transcribed=bool(rec) and ((ANALYSIS_DIR / (stem(rec) + ".tr.json")).exists()
-                                       or (ANALYSIS_DIR / (stem(rec) + ".json")).exists()),
+            transcribed=bool(rec) and (_has(stem(rec) + ".tr.json") or _has(stem(rec) + ".json")),
             supNote=(SUP_NOTES.get(main["uniqueid"]) or {}).get("text", ""),
         ))
     # مكالمات الشريحة اللي اترفعت من التطبيق
@@ -845,8 +857,8 @@ def calls(date_from: dt.date = Query(alias="from"), date_to: dt.date = Query(ali
             talkSec=int(r.get("duration") or 0), ringSec=0, number=r["number"], customer=None,
             note=match_note(notes_all, int(r["ext"]), r["number"], t), source="sim",
             hasRecording=bool(st), rec=st,
-            analyzed=bool(st) and (ANALYSIS_DIR / (st + ".json")).exists(),
-            transcribed=bool(st) and ((ANALYSIS_DIR / (st + ".tr.json")).exists() or (ANALYSIS_DIR / (st + ".json")).exists()),
+            analyzed=bool(st) and _has(st + ".json"),
+            transcribed=bool(st) and (_has(st + ".tr.json") or _has(st + ".json")),
             supNote=(SUP_NOTES.get(r["id"]) or {}).get("text", ""),
         ))
     out.sort(key=lambda c: c["time"], reverse=True)
