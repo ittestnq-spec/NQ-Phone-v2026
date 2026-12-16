@@ -115,3 +115,10 @@ else:
 if bad:
     print("\n".join("✖ " + x for x in bad)); sys.exit(1)
 print("ALL OK")
+
+# ---------- 2.8.6: «خروج» و«إعادة تحميل» مابيتمنعوش من beforeunload + الخروج بالقوة لو علّق + الصفحة المعلقة بتتقفل بالقوة
+_m = (R / "desktop/main.js").read_text(encoding="utf-8") if "R" in globals() else open(__import__("pathlib").Path(__file__).resolve().parents[1] / "desktop/main.js", encoding="utf-8").read()
+assert 'wc.on("will-prevent-unload", (e) => { if (quitting || !callActive) e.preventDefault(); });' in _m, "will-prevent-unload"
+assert "app.exit(0); }, 4000)" in _m, "force exit after 4s"
+assert "wc.forcefullyCrashRenderer()" in _m, "hung page crash+reload"
+print("PASS 2.8.6 quit/hang guards")
