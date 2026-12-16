@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "NQPhone"
 include(":app")
+include(":admin")   // NQ Admin — تطبيق الإدارة

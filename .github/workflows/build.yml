@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    paths: ["app/**", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", ".github/workflows/build.yml"]
+    paths: ["app/**", "admin/**", "build.gradle.kts", "settings.gradle.kts", "gradle.properties", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:
@@ -39,11 +39,15 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :app:assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk NQPhone.apk
+          gradle :admin:assembleDebug --no-daemon
+          cp admin/build/outputs/apk/debug/admin-debug.apk NQAdmin.apk
           rm -f "$RUNNER_TEMP/nq.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: NQPhone-apk
-          path: NQPhone.apk
+          path: |
+            NQPhone.apk
+            NQAdmin.apk
       - name: Publish download link
         if: github.ref == 'refs/heads/main'
         env:
@@ -51,4 +55,4 @@ jobs:
         run: |
           # منمسحش الـ release: فيه ملفات تانية (EXE) — بنستبدل الـ APK بس
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "NQ Phone (latest)" --notes "آخر النسخ" --latest
-          gh release upload latest NQPhone.apk --clobber
+          gh release upload latest NQPhone.apk NQAdmin.apk --clobber

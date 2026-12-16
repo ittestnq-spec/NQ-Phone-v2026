@@ -1271,6 +1271,12 @@ def xlsx_js():
                         headers={"Cache-Control": "public, max-age=604800"})
 
 
+@app.get("/m")
+def mgr_page():
+    """صفحة تطبيق الإدارة (NQ Admin) — نفس تسجيل دخول اللوحة"""
+    return HTMLResponse((HERE / "static" / "m.html").read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+
 @app.get("/")
 def index():
     p = HERE / "static" / "index.html"
@@ -1509,6 +1515,10 @@ GOALS.CTX.update(dir=DATA_DIR, tz=TZ, calls=lambda a, b: unscoped(OPS.calls_c, a
                  appointments=lambda: OPS.CTX["appointments"](), teams=_teams_file,
                  names=lambda: {str(r.get("id")): r.get("name", "") for r in unscoped(config).get("reps", [])},
                  reps=lambda: unscoped(config).get("reps", []), check_ext=lambda e, p: check_ext_password(e, p))
+import mgr as MGR  # noqa: E402  — تطبيق الإدارة: ملخص المناديب (صادرة / أكتر من دقيقتين / تحقيق التارجت)
+app.include_router(MGR.router)
+MGR.CTX.update(calls=lambda a, b: unscoped(OPS.calls_c, a, b), reps=lambda: unscoped(config).get("reps", []),
+               teams=_teams_file, scope=lambda: SCOPE.get(), workdays=lambda a, b: GOALS.workdays(a, b))
 import todo as TODO  # noqa: E402
 app.include_router(TODO.router)
 import remotedial as RDIAL  # noqa: E402
