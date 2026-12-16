@@ -3,6 +3,7 @@
 import asyncio
 import time
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
@@ -24,7 +25,7 @@ def _ev(ext: str) -> asyncio.Event:
 async def _auth(request: Request):
     b = await request.json()
     ext, pw = str(b.get("ext") or ""), str(b.get("password") or "")
-    if not ext.isdigit() or not CTX["check_ext"](ext, pw):
+    if not ext.isdigit() or not await run_in_threadpool(CTX["check_ext"], ext, pw):
         return None, b
     return ext, b
 

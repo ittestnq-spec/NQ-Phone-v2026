@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -109,7 +110,7 @@ async def app_diag(request: Request):
     EXT_RATE[ext] = [t for t in EXT_RATE.get(ext, []) if now - t < 600]
     if len(EXT_RATE[ext]) >= 30:   # أكتر من 30 طلب في 10 دقايق من نفس التحويلة
         return JSONResponse({"detail": "كتير"}, 429, headers=HDR)
-    if not CTX["check_ext"](ext, pw):
+    if not await run_in_threadpool(CTX["check_ext"], ext, pw):
         return JSONResponse({"detail": "unauthorized"}, 401, headers=HDR)
     EXT_RATE[ext].append(now)
     devi = {"id": _clip(dev.get("id"), 24), "app": _clip(dev.get("app"), 60)}

@@ -154,7 +154,7 @@ def turn_creds(ext: str, host: str = "") -> dict:
 @router.post("/app/turn")
 async def app_turn(request: Request):
     b = await _body(request)
-    ext = _auth(b)
+    ext = await run_in_threadpool(_auth, b)
     host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].split(":")[0].strip()
     return JSONResponse(turn_creds(ext, host), headers=HDR)
 
@@ -173,7 +173,7 @@ def _links() -> list:
 @router.post("/app/link")
 async def app_link(request: Request):
     b = await _body(request)
-    ext = _auth(b)
+    ext = await run_in_threadpool(_auth, b)
     num = digits(b.get("number"))
     if len(num) < 7:
         raise HTTPException(400, "رقم غلط")
@@ -231,7 +231,7 @@ def merge(calls: list) -> list:
 @router.post("/app/dialer")
 async def app_dialer(request: Request):
     b = await _body(request)
-    ext = _auth(b)
+    ext = await run_in_threadpool(_auth, b)
 
     def work():
         items, seen = [], set()
@@ -351,7 +351,7 @@ async def app_erp_file(request: Request):
 @router.post("/app/tense")
 async def app_tense(request: Request):
     b = await _body(request)
-    ext = _auth(b)
+    ext = await run_in_threadpool(_auth, b)
     s = settings()
     if not s["tense"]:
         return JSONResponse({"ok": False, "off": True}, headers=HDR)
@@ -380,7 +380,7 @@ async def app_tense(request: Request):
 @router.post("/app/tense/clear")
 async def app_tense_clear(request: Request):
     b = await _body(request)
-    ext = _auth(b)
+    ext = await run_in_threadpool(_auth, b)
     if STATE["tense"].pop(ext, None) and CTX.get("clear_alert"):
         try:
             CTX["clear_alert"](f"tense:{ext}", f"المكالمة المتوترة عند {_names().get(ext, ext)} خلصت")
@@ -859,7 +859,7 @@ def coach_reply(ext: str, msgs: list, objection: str = "", end: bool = False) ->
 @router.post("/app/coach")
 async def app_coach(request: Request):
     b = await _body(request)
-    ext = _auth(b)
+    ext = await run_in_threadpool(_auth, b)
     if not settings()["coach"]:
         return JSONResponse({"ok": False, "msg": "المدرّب مقفول من الإعدادات"}, headers=HDR)
     act = b.get("action") or "tip"

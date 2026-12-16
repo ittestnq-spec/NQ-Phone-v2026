@@ -393,7 +393,8 @@ def query(sql: str, args: tuple, database: str | None = None) -> list:
     con = pymysql.connect(host=c["host"], user=c["user"], password=c["password"],
                           port=int(os.environ.get("NQ_DB_PORT", "3306")),
                           database=database or os.environ.get("NQ_CDR_DB", "asteriskcdrdb"),
-                          cursorclass=pymysql.cursors.DictCursor, charset="utf8mb4")
+                          cursorclass=pymysql.cursors.DictCursor, charset="utf8mb4",
+                          connect_timeout=5, read_timeout=120, write_timeout=30)   # مايعلّقش للأبد لو قاعدة البيانات زحمة
     try:
         with con.cursor() as cur:
             cur.execute(sql, args)
@@ -650,7 +651,7 @@ async def app_notes(request: Request):
         ext, pw, note = str(body["ext"]), str(body["password"]), dict(body["note"])
     except (ValueError, KeyError, TypeError):
         return JSONResponse({"detail": "bad request"}, 400, headers=hdr)
-    if not check_ext_password(ext, pw):
+    if not await run_in_threadpool(check_ext_password, ext, pw):   # قاعدة البيانات بره الـ event loop
         return JSONResponse({"detail": "unauthorized"}, 401, headers=hdr)
     clean = {k: str(note.get(k) or "")[:4000] for k in
              ("number", "direction", "started", "customer", "outcome", "summary", "followUp", "savedAt")}
@@ -691,7 +692,7 @@ async def app_upload(request: Request):
     """التطبيق بيرفع تسجيل مكالمة الشريحة (الملف في الـ body والبيانات في الهيدرز)"""
     h = request.headers
     ext, pw = h.get("x-ext", ""), h.get("x-pass", "")
-    if not check_ext_password(ext, pw):
+    if not await run_in_threadpool(check_ext_password, ext, pw):
         raise HTTPException(401, "رقم التحويلة أو الباسورد غلط")
     number = re.sub(r"[^\d+]", "", h.get("x-number", ""))[:20] or "unknown"
     try:
@@ -752,7 +753,7 @@ async def app_insight(request: Request):
         ext, pw, note = str(body["ext"]), str(body["password"]), dict(body["note"])
     except (ValueError, KeyError, TypeError):
         return JSONResponse({"detail": "bad request"}, 400, headers=hdr)
-    if not check_ext_password(ext, pw):
+    if not await run_in_threadpool(check_ext_password, ext, pw):
         return JSONResponse({"detail": "رقم التحويلة أو الباسورد غلط"}, 401, headers=hdr)
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return JSONResponse({"detail": "مفتاح Claude API مش متضاف على السيرفر"}, 503, headers=hdr)

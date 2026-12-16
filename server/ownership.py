@@ -64,12 +64,26 @@ def _jsave(name: str, data):
 
 # ------------------------------------------------------------------ تاريخ المكالمات (متخزّن دقيقة)
 _CACHE = {"at": 0.0, "by": {}}
+_HLOCK = threading.Lock()
 
 
 def _history() -> dict:
-    """كل المكالمات في آخر 6 شهور، متجمّعة برقم العميل (آخر 9 أرقام)"""
+    """كل المكالمات في آخر 6 شهور، متجمّعة برقم العميل (آخر 9 أرقام).
+    تحديث واحد بس في نفس الوقت: لو فيه تحديث شغّال، الباقيين ياخدوا النسخة القديمة على طول —
+    قبل كده كل طلب كان بيعمل استعلام 6 شهور لوحده، فقاعدة البيانات اتخنقت والسيرفر كله علّق."""
     if time.time() - _CACHE["at"] < 60:
         return _CACHE["by"]
+    if not _HLOCK.acquire(blocking=not _CACHE["at"]):   # أول مرة بس نستنى؛ بعد كده النسخة القديمة
+        return _CACHE["by"]
+    try:
+        if time.time() - _CACHE["at"] < 60:
+            return _CACHE["by"]
+        return _history_load()
+    finally:
+        _HLOCK.release()
+
+
+def _history_load() -> dict:
     today = dt.date.today()
     by: dict = {}
     try:
@@ -79,6 +93,7 @@ def _history() -> dict:
                 by.setdefault(d, []).append(c)
     except Exception as e:  # noqa: BLE001
         print("ownership history failed:", e, flush=True)
+        _CACHE["at"] = time.time()   # مانعيدش الاستعلام التقيل مع كل طلب — نجرّب تاني بعد دقيقة
         return _CACHE["by"]
     for lst in by.values():
         lst.sort(key=lambda c: c["time"])
