@@ -99,7 +99,13 @@ def people(request: Request):
         pr = ops.presence()
     except Exception:  # noqa: BLE001
         pr = {}
-    lst = [{"ext": e, "name": n, "state": pr.get(e, "off")} for e, n in sorted(names.items()) if e != me]
+    try:   # رقم موبايل الشغل: من بيانات الموظف، وإلا من رقم الشريحة اللي الجهاز بلّغ بيه
+        import sms
+        lines = sms.sim_numbers()
+    except Exception:  # noqa: BLE001
+        lines = {}
+    lst = [{"ext": e, "name": n, "state": pr.get(e, "off"), "line": lines.get(e, "")}
+           for e, n in sorted(names.items()) if e != me]
     return {"me": me, "meName": names.get(me, ""), "people": lst}
 
 
