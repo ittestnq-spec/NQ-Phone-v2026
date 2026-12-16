@@ -6,6 +6,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.webkit.JavascriptInterface
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -41,7 +44,18 @@ class MainActivity : Activity() {
                     "onclick=\"location.href='${home}'\">حاول تاني</button></body></html>", "text/html", "utf-8", null)
             }
         }
+        web.addJavascriptInterface(Bridge(), "NQAdmin")
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(home.toString())
+    }
+
+    /** الصفحة بتنادي NQAdmin.print(…): طباعة أندرويد (طابعة أو «حفظ كـ PDF») — WebView مابيدعمش window.print() */
+    inner class Bridge {
+        @JavascriptInterface fun print(title: String) = runOnUiThread {
+            val pm = getSystemService(PRINT_SERVICE) as PrintManager
+            val name = title.ifBlank { "NQ Admin" }.take(80)
+            pm.print(name, web.createPrintDocumentAdapter(name),
+                PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+        }
     }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); web.saveState(out) }

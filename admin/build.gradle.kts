@@ -12,8 +12,8 @@ android {
         applicationId = "sa.nq.admin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // عنوان السيرفر بس (مش سر) — نفس اللي تطبيق المناديب بيستخدمه
         buildConfigField("String", "SERVER", "\"https://3.89.245.93.sslip.io/calls/m\"")
     }

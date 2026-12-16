@@ -45,10 +45,26 @@ main{padding:12px;max-width:720px;margin:0 auto}
 .btn{width:100%;height:50px;border:0;border-radius:12px;background:var(--pr);color:#fff;font:inherit;font-size:16px;font-weight:700;margin-top:14px}
 .sort{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mu);margin-bottom:6px}
 .sort select{border:1px solid var(--ln);border-radius:9px;padding:5px 8px;font:inherit;font-size:13px;background:#fff}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;padding:0;font-size:12pt}
+  header,main{display:none!important}
+  #printArea{display:block}
+  #printArea h2{margin:0 0 2mm;font-size:16pt}
+  #printArea .sub{color:#444;font-size:10.5pt;margin-bottom:4mm}
+  #printArea table{width:100%;border-collapse:collapse}
+  #printArea th,#printArea td{border:1px solid #999;padding:2mm 2.5mm;text-align:center}
+  #printArea th{background:#e8f3f0;font-weight:700}
+  #printArea td.n{text-align:right}
+  #printArea tr{page-break-inside:avoid}
+  #printArea tfoot td{font-weight:700;background:#f3f5f7}
+  #printArea .ft{margin-top:4mm;color:#666;font-size:9pt}
+}
 </style>
 </head>
 <body>
-<header><h1>📊 أداء المناديب</h1><button id="btnOut" onclick="logout()" style="display:none">خروج</button></header>
+<header><h1>📊 أداء المناديب</h1><button id="btnPrint" onclick="printReport()" style="display:none">🖨️ طباعة</button><button id="btnOut" onclick="logout()" style="display:none">خروج</button></header>
 <main>
   <div id="login" class="card" style="display:none">
     <h2 style="margin:0 0 4px">تسجيل الدخول</h2>
@@ -85,6 +101,7 @@ main{padding:12px;max-width:720px;margin:0 auto}
     </div>
   </div>
 </main>
+<section id="printArea" dir="rtl"></section>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -143,7 +160,22 @@ function paint(){
       <div class="nums"><div><b>${x.out}</b><span>صادرة</span></div><div><b>${x.long}</b><span>أكتر من دقيقتين</span></div><div><b>${x.answered}<small class="muted" style="font-size:12px"> / ${x.target}</small></b><span>اترد عليها</span></div></div>
     </div>`).join(''):'<div class="muted">مفيش مناديب</div>';
 }
-function showLogin(){$('app').style.display='none';$('btnOut').style.display='none';$('login').style.display='block';}
+/* 🖨️ طباعة: جدول بالترتيب الحالي — في تطبيق NQ Admin بيفتح طباعة أندرويد (أو حفظ PDF)، وفي المتصفح طباعة عادية */
+function printReport(){
+  const j=DATA;if(!j){alert('استنى لما الأرقام تحمّل');return;}
+  const k=$('sortBy').value,rows=[...j.rows].sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'ar'):(y[k]-x[k])||(y.pct-x.pct)),t=j.total;
+  const per=j.from===j.to?fmtD(j.from):fmtD(j.from)+' — '+fmtD(j.to);
+  $('printArea').innerHTML=`<h2>تقرير أداء المناديب</h2>
+    <div class="sub">الفترة: ${esc(per)} · أيام الشغل: ${j.days} · التارجت: ${j.perDay} مكالمة مردود عليها في اليوم (${j.perDay*j.days} للمندوب)</div>
+    <table><thead><tr><th>#</th><th>المندوب</th><th>التحويلة</th><th>الفريق</th><th>الصادرة</th><th>أكتر من دقيقتين</th><th>اترد عليها</th><th>التارجت</th><th>تحقيق التارجت</th></tr></thead>
+    <tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td class="n">${esc(x.name)}</td><td>${esc(x.ext)}</td><td>${esc(x.team||'—')}</td><td>${x.out}</td><td>${x.long}</td><td>${x.answered}</td><td>${x.target}</td><td><b>${x.pct}%</b></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="4">الإجمالي (${rows.length} مندوب)</td><td>${t.out}</td><td>${t.long}</td><td>${t.answered}</td><td>${t.target}</td><td>${t.pct}%</td></tr></tfoot></table>
+    <div class="ft">اتطبع ${new Date().toLocaleString('ar-EG')} — NQ Call Monitor</div>`;
+  const title='أداء المناديب '+j.from+(j.from===j.to?'':' - '+j.to);
+  try{if(window.NQAdmin&&NQAdmin.print){NQAdmin.print(title);return;}}catch(e){}
+  const old=document.title;document.title=title;window.print();setTimeout(()=>document.title=old,1000);
+}
+function showLogin(){$('app').style.display='none';$('btnOut').style.display='none';$('btnPrint').style.display='none';$('login').style.display='block';}
 async function login(){
   $('le').textContent='';
   try{const r=await fetch('api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',
@@ -153,7 +185,7 @@ async function login(){
   }catch(e){$('le').textContent='✖ '+e.message;}
 }
 async function logout(){try{await fetch('api/auth/logout',{method:'POST',credentials:'same-origin'});}catch(e){}showLogin();}
-function start(){$('login').style.display='none';$('app').style.display='block';$('btnOut').style.display='';load();}
+function start(){$('login').style.display='none';$('app').style.display='block';$('btnOut').style.display='';$('btnPrint').style.display='';load();}
 init();start();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('app').style.display!=='none')load();});
 </script>
