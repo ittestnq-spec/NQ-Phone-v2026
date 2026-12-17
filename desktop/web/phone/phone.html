@@ -1141,6 +1141,17 @@ html[data-v2][data-v2][data-v2][data-v2] body #dialMenu.sheet-bg.on { display:fl
 html[data-v2][data-v2][data-v2][data-v2] body #dialMenu .dmenu { position:static !important; margin:60px 12px 0 !important; width:auto !important; min-width:220px !important; max-width:280px !important; padding:6px 0 !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.2) !important; animation:none !important; transform:none !important; max-height:none !important; }
 #dialMenu .dmenu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; padding:13px 18px; font:inherit; font-size:15px; color:inherit; text-align:start; cursor:pointer; }
 #dialMenu .dmenu button:active { background:rgba(0,0,0,.06); }
+/* 7.0.32: الشريط اللي تحت (لوحة الأرقام/جهات الاتصال/التحويلات) كان بيستخبى ورا شريط التطبيق — الأزرار بتصغر على قد الشاشة */
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial #keypad .key { height:clamp(54px, 8.6vh, 74px) !important; font-size:clamp(30px, 4.8vh, 40px) !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial #keypad .key small { margin-top:2px !important; font-size:12px !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial #keypad { gap:2px 0 !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow { margin-top:4px !important; padding-top:4px !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow #callBtn { width:clamp(64px, 9.5vh, 80px) !important; height:clamp(64px, 9.5vh, 80px) !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialpill { margin:10px auto 14px !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .display { min-height:64px !important; padding-top:6px !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial.on { display:flex !important; flex-direction:column !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .v-dialcard { flex:1 1 auto !important; display:flex !important; flex-direction:column !important; min-height:0 !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .display { flex:1 1 auto !important; }
 /* 7.0.32: الاسم بس + دايرة خضرا/حمرا */
 html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot, #scrDial #regDot { display:inline-block !important; width:11px !important; height:11px !important; border-radius:50% !important; background:#16a34a !important; box-shadow:0 0 0 3px rgba(22,163,74,.18) !important; margin:0 0 0 7px !important; vertical-align:middle; animation:none !important; }
 html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot.off, #scrDial #regDot.off { background:#E5484D !important; box-shadow:0 0 0 3px rgba(229,72,77,.18) !important; }
