@@ -513,7 +513,9 @@ app.whenReady().then(() => {
 });
 
 // ---------- IPC ----------
-ipcMain.on("shell:layout", (e, o) => { if (typeof o.side === "number") sideW = o.side; if (typeof o.top === "number") topH = o.top; layout(); });
+/* 2.8.7: في وضع التركيز (شباك 420) القايمة مخفية — أي رسالة من القايمة بمقاس 256/76 كانت بتسيب للتليفون ~160px بس
+   (الأرقام مقصوصة وفيه شريط تمرير بالعرض). وقت وضع التركيز المقاس ثابت: التليفون واخد الشباك كله. */
+ipcMain.on("shell:layout", (e, o) => { if (focusMode) { sideW = 0; topH = 44; layout(); return; } if (typeof o.side === "number") sideW = o.side; if (typeof o.top === "number") topH = o.top; layout(); });
 ipcMain.on("shell:section", (e, s) => setSection(s));
 ipcMain.on("shell:overlay", (e, on) => overlay(!!on));
 ipcMain.on("shell:dial", (e, n) => {

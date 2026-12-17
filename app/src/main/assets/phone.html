@@ -1105,20 +1105,22 @@ html[data-v2][data-v2][data-v2][data-nq] body .v-card-h button { border:0; backg
 html[data-v2][data-v2][data-v2][data-nq] body .v-card h3 { margin:16px 0 2px; font-size:13px; font-weight:600; color:var(--v-mu); }
 @media (max-width:820px) { html[data-v2][data-v2][data-v2][data-nq] body #scrDial.on { grid-template-columns:400px; justify-content:center; } html[data-v2][data-v2][data-v2][data-nq] body #scrDial > #homePanel { display:none !important; } }
 
+/* برنامج الويندوز ليه شكله: مفيش قايمة ⋮ */
+html[data-nq] #dialMenuBtn, html[data-nq] #scrDial .dialpill { display:none !important; }
 /* ===== شاشة الاتصال بشكل سامسونج: أرقام كبيرة من غير دواير + زرار اتصال كبير + شريط (لوحة الأرقام / جهات الاتصال / التحويلات) ===== */
-html[data-v2] body #scrDial #keypad { gap:6px 0 !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; max-width:360px !important; width:100% !important; padding:6px 18px 0 !important; margin:auto auto 0 !important; }
-html[data-v2] body #scrDial #keypad .key { width:100% !important; max-width:110px !important; height:74px !important; border:0 !important; border-radius:18px !important; background:transparent !important; box-shadow:none !important; font:400 36px/1 'IBM Plex Sans Arabic',system-ui,sans-serif !important; color:var(--v-tx) !important; }
-html[data-v2] body #scrDial #keypad .key small { font-size:13px !important; letter-spacing:1px !important; margin-top:6px !important; color:var(--v-mu2) !important; }
-html[data-v2] body #scrDial #keypad .key:active { background:var(--v-ps) !important; }
-html[data-v2] body #scrDial .dialrow { margin-top:10px !important; }
-html[data-v2] body #scrDial .dialrow #callBtn { width:82px !important; height:82px !important; background:#11a85c !important; box-shadow:none !important; }
-html[data-v2] body #scrDial .dialrow #callBtn svg { width:34px !important; height:34px !important; fill:#fff !important; }
-html[data-v2] body #scrDial .display .dirbtn { display:none !important; }
-html[data-v2] body #scrDial .dialpill { display:flex; gap:4px; margin:14px auto 6px; padding:5px; border-radius:30px; background:var(--v-ps); width:max-content; max-width:calc(100% - 24px); }
-html[data-v2] body #scrDial .dialpill button { border:0; background:none; border-radius:24px; padding:8px 14px; display:flex; flex-direction:column; align-items:center; gap:2px; font:inherit; font-size:13px; color:var(--v-mu); cursor:pointer; min-width:86px; }
-html[data-v2] body #scrDial .dialpill button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-html[data-v2] body #scrDial .dialpill button.on { background:var(--v-sf, #fff); color:var(--v-tx); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.08); }
-html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rgba(255,255,255,.12); }
+html[data-v2][data-nqm] body #scrDial #keypad { gap:6px 0 !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; max-width:360px !important; width:100% !important; padding:6px 18px 0 !important; margin:auto auto 0 !important; }
+html[data-v2][data-nqm] body #scrDial #keypad .key { width:100% !important; max-width:110px !important; height:74px !important; border:0 !important; border-radius:18px !important; background:transparent !important; box-shadow:none !important; font:400 36px/1 'IBM Plex Sans Arabic',system-ui,sans-serif !important; color:var(--v-tx) !important; }
+html[data-v2][data-nqm] body #scrDial #keypad .key small { font-size:13px !important; letter-spacing:1px !important; margin-top:6px !important; color:var(--v-mu2) !important; }
+html[data-v2][data-nqm] body #scrDial #keypad .key:active { background:var(--v-ps) !important; }
+html[data-v2][data-nqm] body #scrDial .dialrow { margin-top:10px !important; }
+html[data-v2][data-nqm] body #scrDial .dialrow #callBtn { width:82px !important; height:82px !important; background:#11a85c !important; box-shadow:none !important; }
+html[data-v2][data-nqm] body #scrDial .dialrow #callBtn svg { width:34px !important; height:34px !important; fill:#fff !important; }
+html[data-v2][data-nqm] body #scrDial .display .dirbtn { display:none !important; }
+html[data-v2][data-nqm] body #scrDial .dialpill { display:flex; gap:4px; margin:14px auto 6px; padding:5px; border-radius:30px; background:var(--v-ps); width:max-content; max-width:calc(100% - 24px); }
+html[data-v2][data-nqm] body #scrDial .dialpill button { border:0; background:none; border-radius:24px; padding:8px 14px; display:flex; flex-direction:column; align-items:center; gap:2px; font:inherit; font-size:13px; color:var(--v-mu); cursor:pointer; min-width:86px; }
+html[data-v2][data-nqm] body #scrDial .dialpill button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+html[data-v2][data-nqm] body #scrDial .dialpill button.on { background:var(--v-sf, #fff); color:var(--v-tx); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+html[data-v2][data-nqm][data-theme=dark] body #scrDial .dialpill button.on { background:rgba(255,255,255,.12); }
 /* التحويلات: رقم الموبايل تحت الاسم + اختيار تحويلة ولا موبايل */
 .dir-line { font-size:12.5px; opacity:.8; direction:ltr; display:inline-block; }
 #dirAsk { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.4); display:flex; align-items:flex-end; justify-content:center; }
@@ -1126,55 +1128,55 @@ html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rg
 #dirAsk .box button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line,#e5e7eb); background:none; color:inherit; border-radius:14px; padding:14px 16px; font:inherit; font-size:16px; margin-top:10px; cursor:pointer; }
 #dirAsk .box button b { direction:ltr; }
 /* 7.0.32: شاشة الاتصال زي سامسونج بالظبط — الاسم والنقط التلاتة فوق، والشاشة متتحركش وانت بتكتب */
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .v-search, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .todobtn, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .v-av, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .who small, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .v-today, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialacts { display:none !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow #btnSide { visibility:hidden !important; }
-#scrDial .dotsbtn { position:relative; width:44px; height:44px; border:0; background:none; border-radius:50%; color:var(--v-tx, #111); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; padding:0; }
-#scrDial .dotsbtn svg { width:24px; height:24px; fill:currentColor; }
-#scrDial .dotsbtn:active { background:var(--v-ps, rgba(0,0,0,.06)); }
-#scrDial .dotsbtn .tbadge { position:absolute; top:8px; left:8px; width:8px; height:8px; min-width:0; padding:0; border-radius:50%; background:#f97316; font-size:0; }
-html[data-v2] body #scrDial .display { position:relative; flex:1 1 auto !important; justify-content:flex-end !important; padding-bottom:34px !important; }
-html[data-v2] body #scrDial #dialName, html[data-v2] body #scrDial #dialErr { position:absolute !important; left:0; right:0; bottom:6px; margin:0 !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-html[data-v2] body #scrDial #dialErr:empty, html[data-v2] body #scrDial #dialName:empty { display:none; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow .del { visibility:hidden !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial.hasnum .dialrow .del { visibility:visible !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #dialMenu.sheet-bg.on { display:flex !important; align-items:flex-start !important; justify-content:flex-end !important; background:rgba(0,0,0,.12) !important; backdrop-filter:none !important; padding:0 !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #dialMenu .dmenu { position:static !important; margin:60px 12px 0 !important; width:auto !important; min-width:220px !important; max-width:280px !important; padding:6px 0 !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.2) !important; animation:none !important; transform:none !important; max-height:none !important; }
-#dialMenu .dmenu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; padding:13px 18px; font:inherit; font-size:15px; color:inherit; text-align:start; cursor:pointer; }
-#dialMenu .dmenu button:active { background:rgba(0,0,0,.06); }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .topbar .v-search, html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .topbar .todobtn, html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .topbar .v-av, html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .topbar .who small, html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .v-today, html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .dialacts { display:none !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .dialrow #btnSide { visibility:hidden !important; }
+html[data-nqm] #scrDial .dotsbtn { position:relative; width:44px; height:44px; border:0; background:none; border-radius:50%; color:var(--v-tx, #111); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; padding:0; }
+html[data-nqm] #scrDial .dotsbtn svg { width:24px; height:24px; fill:currentColor; }
+html[data-nqm] #scrDial .dotsbtn:active { background:var(--v-ps, rgba(0,0,0,.06)); }
+html[data-nqm] #scrDial .dotsbtn .tbadge { position:absolute; top:8px; left:8px; width:8px; height:8px; min-width:0; padding:0; border-radius:50%; background:#f97316; font-size:0; }
+html[data-v2][data-nqm] body #scrDial .display { position:relative; flex:1 1 auto !important; justify-content:flex-end !important; padding-bottom:34px !important; }
+html[data-v2][data-nqm] body #scrDial #dialName, html[data-v2][data-nqm] body #scrDial #dialErr { position:absolute !important; left:0; right:0; bottom:6px; margin:0 !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-v2][data-nqm] body #scrDial #dialErr:empty, html[data-v2][data-nqm] body #scrDial #dialName:empty { display:none; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .dialrow .del { visibility:hidden !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial.hasnum .dialrow .del { visibility:visible !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #dialMenu.sheet-bg.on { display:flex !important; align-items:flex-start !important; justify-content:flex-end !important; background:rgba(0,0,0,.12) !important; backdrop-filter:none !important; padding:0 !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #dialMenu .dmenu { position:static !important; margin:60px 12px 0 !important; width:auto !important; min-width:220px !important; max-width:280px !important; padding:6px 0 !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.2) !important; animation:none !important; transform:none !important; max-height:none !important; }
+html[data-nqm] #dialMenu .dmenu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; padding:13px 18px; font:inherit; font-size:15px; color:inherit; text-align:start; cursor:pointer; }
+html[data-nqm] #dialMenu .dmenu button:active { background:rgba(0,0,0,.06); }
 /* 7.0.35: اسم صاحب الرقم فوق الرقم في المساحة الفاضية — مايدخلش في الرقم والأرقام ماتتحركش */
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .display { justify-content:flex-end !important; padding-bottom:6px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #dialName, html[data-v2][data-v2][data-v2][data-v2] body #scrDial #dialErr { position:static !important; order:-1 !important; margin:0 0 8px !important; font-size:17px !important; line-height:1.4 !important; white-space:normal !important; text-align:center !important; color:var(--v-tx2, #334155) !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #dialErr { color:#E5484D !important; font-size:14px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .display { justify-content:flex-end !important; padding-bottom:6px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #dialName, html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #dialErr { position:static !important; order:-1 !important; margin:0 0 8px !important; font-size:17px !important; line-height:1.4 !important; white-space:normal !important; text-align:center !important; color:var(--v-tx2, #334155) !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #dialErr { color:#E5484D !important; font-size:14px !important; }
 /* 7.0.33: شاشة المكالمة ثابتة — الأزرار وزرار الإنهاء دايمًا ظاهرين تحت، والكارت اللي في النص هو بس اللي بيتمرر لو طويل */
 @media (max-width:820px) {
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall.on { display:flex !important; flex-direction:column !important; height:100% !important; max-height:100dvh !important; overflow:hidden !important; box-sizing:border-box; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall > * { flex-shrink:0 !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall > #callSide { flex:1 1 auto !important; min-height:0 !important; overflow-y:auto !important; -webkit-overflow-scrolling:touch; margin-top:8px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall > .spacer { flex:0 0 6px !important; min-height:0 !important; height:6px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall > .avatar { width:clamp(64px, 11vh, 96px) !important; height:clamp(64px, 11vh, 96px) !important; margin-top:clamp(6px, 2vh, 20px) !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall > .ctrls { margin-top:4px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall > .round.red { margin:clamp(8px, 1.6vh, 16px) auto clamp(10px, 2vh, 20px) !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.on { display:flex !important; flex-direction:column !important; height:100% !important; max-height:100dvh !important; overflow:hidden !important; box-sizing:border-box; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall > * { flex-shrink:0 !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall > #callSide { flex:1 1 auto !important; min-height:0 !important; overflow-y:auto !important; -webkit-overflow-scrolling:touch; margin-top:8px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall > .spacer { flex:0 0 6px !important; min-height:0 !important; height:6px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall > .avatar { width:clamp(64px, 11vh, 96px) !important; height:clamp(64px, 11vh, 96px) !important; margin-top:clamp(6px, 2vh, 20px) !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall > .ctrls { margin-top:4px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall > .round.red { margin:clamp(8px, 1.6vh, 16px) auto clamp(10px, 2vh, 20px) !important; }
 /* لوحة الأرقام وقت المكالمة: نخفي الصورة والصف التاني من الأزرار علشان كله يبان من غير ما الشاشة تتحرك */
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall.padon > .avatar, html[data-v2][data-v2][data-v2][data-v2] body #scrCall.padon > #callSide, html[data-v2][data-v2][data-v2][data-v2] body #scrCall.padon > .micwrap { display:none !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall.padon > .ctrls > .ctrl:nth-child(n+5) { display:none !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall.padon > #callPad { flex:1 1 auto !important; min-height:0 !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrCall.padon > #callPad .key { height:clamp(44px, 7.5vh, 64px) !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.padon > .avatar, html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.padon > #callSide, html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.padon > .micwrap { display:none !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.padon > .ctrls > .ctrl:nth-child(n+5) { display:none !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.padon > #callPad { flex:1 1 auto !important; min-height:0 !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrCall.padon > #callPad .key { height:clamp(44px, 7.5vh, 64px) !important; }
 }
 /* 7.0.32: الشريط اللي تحت (لوحة الأرقام/جهات الاتصال/التحويلات) كان بيستخبى ورا شريط التطبيق — الأزرار بتصغر على قد الشاشة */
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #keypad .key { height:clamp(54px, 8.6vh, 74px) !important; font-size:clamp(30px, 4.8vh, 40px) !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #keypad .key small { margin-top:2px !important; font-size:12px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #keypad { gap:2px 0 !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow { margin-top:4px !important; padding-top:4px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow #callBtn { width:clamp(64px, 9.5vh, 80px) !important; height:clamp(64px, 9.5vh, 80px) !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialpill { margin:10px auto 14px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .display { min-height:64px !important; padding-top:6px !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial.on { display:flex !important; flex-direction:column !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .v-dialcard { flex:1 1 auto !important; display:flex !important; flex-direction:column !important; min-height:0 !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial .display { flex:1 1 auto !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #keypad .key { height:clamp(54px, 8.6vh, 74px) !important; font-size:clamp(30px, 4.8vh, 40px) !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #keypad .key small { margin-top:2px !important; font-size:12px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #keypad { gap:2px 0 !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .dialrow { margin-top:4px !important; padding-top:4px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .dialrow #callBtn { width:clamp(64px, 9.5vh, 80px) !important; height:clamp(64px, 9.5vh, 80px) !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .dialpill { margin:10px auto 14px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .display { min-height:64px !important; padding-top:6px !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial.on { display:flex !important; flex-direction:column !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .v-dialcard { flex:1 1 auto !important; display:flex !important; flex-direction:column !important; min-height:0 !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial .display { flex:1 1 auto !important; }
 /* 7.0.32: الاسم بس + دايرة خضرا/حمرا */
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot, #scrDial #regDot { display:inline-block !important; width:11px !important; height:11px !important; border-radius:50% !important; background:#16a34a !important; box-shadow:0 0 0 3px rgba(22,163,74,.18) !important; margin:0 0 0 7px !important; vertical-align:middle; animation:none !important; }
-html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot.off, #scrDial #regDot.off { background:#E5484D !important; box-shadow:0 0 0 3px rgba(229,72,77,.18) !important; }
-#scrDial .who b { display:flex; align-items:center; font-size:17px; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #regDot, html[data-nqm] #scrDial #regDot { display:inline-block !important; width:11px !important; height:11px !important; border-radius:50% !important; background:#16a34a !important; box-shadow:0 0 0 3px rgba(22,163,74,.18) !important; margin:0 0 0 7px !important; vertical-align:middle; animation:none !important; }
+html[data-v2][data-v2][data-v2][data-nqm] body #scrDial #regDot.off, html[data-nqm] #scrDial #regDot.off { background:#E5484D !important; box-shadow:0 0 0 3px rgba(229,72,77,.18) !important; }
+html[data-nqm] #scrDial .who b { display:flex; align-items:center; font-size:17px; }
 </style>
 </head>
 <body>
@@ -1182,8 +1184,8 @@ html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot.off, #scrDial #re
 <!-- ================= dialer ================= -->
 <section id="scrDial" class="screen withtabs">
   <div class="topbar">
-    <button class="v-av" id="vAv" style="display:none" onclick="NQMe.show()" aria-label="بياناتي" title="رقمي والشريحة والجهاز">؟</button>
-    <div class="who" onclick="NQMe.show()" style="cursor:pointer" title="بياناتي"><b><span id="regDot" class="dot"></span><span id="whoExt">—</span> <span id="topVer" style="font-size:10.5px;font-weight:500;opacity:.5;border:1px solid currentColor;border-radius:6px;padding:0 5px;vertical-align:middle;direction:ltr;display:inline-block"></span></b><small style="display:none"><span id="whoSt">متصل بالسنترال</span></small></div>
+    <button class="v-av" id="vAv" onclick="NQMe.show()" aria-label="بياناتي" title="رقمي والشريحة والجهاز">؟</button>
+    <div class="who" onclick="NQMe.show()" style="cursor:pointer" title="بياناتي"><b><span id="regDot" class="dot"></span><span id="whoExt">—</span> <span id="topVer" style="font-size:10.5px;font-weight:500;opacity:.5;border:1px solid currentColor;border-radius:6px;padding:0 5px;vertical-align:middle;direction:ltr;display:inline-block"></span></b><small><span id="whoSt">متصل بالسنترال</span></small></div>
     <button class="iconbtn v-search" onclick="NQBook.list()" aria-label="بحث" title="دوّر على عميل أو رقم"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5"/></svg></button>
     <button class="iconbtn todobtn" onclick="NQTodo.open()" aria-label="مهام اليوم" title="مهام اليوم" style="position:relative"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg><i class="tbadge" id="todoBadge" style="position:absolute;top:-4px;left:-4px"></i></button>
     <button class="viachip" id="viaChip" hidden onclick="NQVia.cycle()"></button>
@@ -1202,7 +1204,7 @@ html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot.off, #scrDial #re
     <button class="pastebtn dirbtn" onclick="NQDir.open()" aria-label="التحويلات الداخلية" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg> التحويلات</button></div>
   <div class="keypad" id="keypad"></div>
   <div class="dialrow">
-    <button class="side" id="btnSide" style="visibility:hidden" tabindex="-1" onclick="dialSide()" aria-label="التحويلات" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
+    <button class="side" id="btnSide" onclick="dialSide()" aria-label="التحويلات" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
     <button class="round green" id="callBtn" onclick="NQPhone.call(dialNum.textContent)" aria-label="اتصال">
       <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
     </button>

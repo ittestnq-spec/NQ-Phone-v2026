@@ -122,3 +122,8 @@ assert 'wc.on("will-prevent-unload", (e) => { if (quitting || !callActive) e.pre
 assert "app.exit(0); }, 4000)" in _m, "force exit after 4s"
 assert "wc.forcefullyCrashRenderer()" in _m, "hung page crash+reload"
 print("PASS 2.8.6 quit/hang guards")
+
+# ---------- 2.8.7: وضع التركيز — التليفون واخد الشباك كله، ورسايل القايمة مابتغيرش المقاس
+_m = (R / "desktop/main.js").read_text(encoding="utf-8") if "R" in dir() else open("desktop/main.js", encoding="utf-8").read()
+assert 'if (focusMode) { sideW = 0; topH = 44; layout(); return; }' in _m, "وضع التركيز لازم يتجاهل مقاس القايمة"
+print("PASS 2.8.7 focus layout")
