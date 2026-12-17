@@ -1125,6 +1125,26 @@ html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rg
 #dirAsk .box { background:var(--card,#fff); color:inherit; width:100%; max-width:440px; border-radius:18px 18px 0 0; padding:18px 16px 22px; }
 #dirAsk .box button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line,#e5e7eb); background:none; color:inherit; border-radius:14px; padding:14px 16px; font:inherit; font-size:16px; margin-top:10px; cursor:pointer; }
 #dirAsk .box button b { direction:ltr; }
+/* 7.0.32: شاشة الاتصال زي سامسونج بالظبط — الاسم والنقط التلاتة فوق، والشاشة متتحركش وانت بتكتب */
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .v-search, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .todobtn, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .v-av, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .topbar .who small, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .v-today, html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialacts { display:none !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow #btnSide { visibility:hidden !important; }
+#scrDial .dotsbtn { position:relative; width:44px; height:44px; border:0; background:none; border-radius:50%; color:var(--v-tx, #111); display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; padding:0; }
+#scrDial .dotsbtn svg { width:24px; height:24px; fill:currentColor; }
+#scrDial .dotsbtn:active { background:var(--v-ps, rgba(0,0,0,.06)); }
+#scrDial .dotsbtn .tbadge { position:absolute; top:8px; left:8px; width:8px; height:8px; min-width:0; padding:0; border-radius:50%; background:#f97316; font-size:0; }
+html[data-v2] body #scrDial .display { position:relative; flex:1 1 auto !important; justify-content:flex-end !important; padding-bottom:34px !important; }
+html[data-v2] body #scrDial #dialName, html[data-v2] body #scrDial #dialErr { position:absolute !important; left:0; right:0; bottom:6px; margin:0 !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-v2] body #scrDial #dialErr:empty, html[data-v2] body #scrDial #dialName:empty { display:none; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial .dialrow .del { visibility:hidden !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial.hasnum .dialrow .del { visibility:visible !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #dialMenu.sheet-bg.on { display:flex !important; align-items:flex-start !important; justify-content:flex-end !important; background:rgba(0,0,0,.12) !important; backdrop-filter:none !important; padding:0 !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #dialMenu .dmenu { position:static !important; margin:60px 12px 0 !important; width:auto !important; min-width:220px !important; max-width:280px !important; padding:6px 0 !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.2) !important; animation:none !important; transform:none !important; max-height:none !important; }
+#dialMenu .dmenu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; padding:13px 18px; font:inherit; font-size:15px; color:inherit; text-align:start; cursor:pointer; }
+#dialMenu .dmenu button:active { background:rgba(0,0,0,.06); }
+/* 7.0.32: الاسم بس + دايرة خضرا/حمرا */
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot, #scrDial #regDot { display:inline-block !important; width:11px !important; height:11px !important; border-radius:50% !important; background:#16a34a !important; box-shadow:0 0 0 3px rgba(22,163,74,.18) !important; margin:0 0 0 7px !important; vertical-align:middle; animation:none !important; }
+html[data-v2][data-v2][data-v2][data-v2] body #scrDial #regDot.off, #scrDial #regDot.off { background:#E5484D !important; box-shadow:0 0 0 3px rgba(229,72,77,.18) !important; }
+#scrDial .who b { display:flex; align-items:center; font-size:17px; }
 </style>
 </head>
 <body>
@@ -1132,11 +1152,12 @@ html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rg
 <!-- ================= dialer ================= -->
 <section id="scrDial" class="screen withtabs">
   <div class="topbar">
-    <button class="v-av" id="vAv" onclick="NQMe.show()" aria-label="بياناتي" title="رقمي والشريحة والجهاز">؟</button>
-    <div class="who"><b><span id="whoExt">—</span> <span id="topVer" style="font-size:10.5px;font-weight:500;opacity:.5;border:1px solid currentColor;border-radius:6px;padding:0 5px;vertical-align:middle;direction:ltr;display:inline-block"></span></b><small><span id="regDot" class="dot"></span><span id="whoSt">متصل بالسنترال</span></small></div>
+    <button class="v-av" id="vAv" style="display:none" onclick="NQMe.show()" aria-label="بياناتي" title="رقمي والشريحة والجهاز">؟</button>
+    <div class="who" onclick="NQMe.show()" style="cursor:pointer" title="بياناتي"><b><span id="regDot" class="dot"></span><span id="whoExt">—</span> <span id="topVer" style="font-size:10.5px;font-weight:500;opacity:.5;border:1px solid currentColor;border-radius:6px;padding:0 5px;vertical-align:middle;direction:ltr;display:inline-block"></span></b><small style="display:none"><span id="whoSt">متصل بالسنترال</span></small></div>
     <button class="iconbtn v-search" onclick="NQBook.list()" aria-label="بحث" title="دوّر على عميل أو رقم"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5"/></svg></button>
     <button class="iconbtn todobtn" onclick="NQTodo.open()" aria-label="مهام اليوم" title="مهام اليوم" style="position:relative"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg><i class="tbadge" id="todoBadge" style="position:absolute;top:-4px;left:-4px"></i></button>
     <button class="viachip" id="viaChip" hidden onclick="NQVia.cycle()"></button>
+    <button class="dotsbtn" id="dialMenuBtn" onclick="NQDialMenu.open()" aria-label="خيارات" title="خيارات"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg><i class="tbadge" id="dialMenuBadge"></i></button>
   </div>
   <button class="v-today" id="vToday" hidden onclick="NQHome.todoSheet()"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/></svg><span id="vTodayTxt"></span><b>افتح</b></button>
   <div class="v-dialcard">
@@ -1151,7 +1172,7 @@ html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rg
     <button class="pastebtn dirbtn" onclick="NQDir.open()" aria-label="التحويلات الداخلية" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg> التحويلات</button></div>
   <div class="keypad" id="keypad"></div>
   <div class="dialrow">
-    <button class="side" id="btnSide" onclick="dialSide()" aria-label="التحويلات" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
+    <button class="side" id="btnSide" style="visibility:hidden" tabindex="-1" onclick="dialSide()" aria-label="التحويلات" title="التحويلات الداخلية"><svg class="li" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button>
     <button class="round green" id="callBtn" onclick="NQPhone.call(dialNum.textContent)" aria-label="اتصال">
       <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
     </button>
@@ -1219,6 +1240,12 @@ html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rg
     <label class="lbl">الميكروفون</label><select id="micSel" onchange="NQPrefs.set('micId', this.value); toast('هيتطبّق من المكالمة الجاية')"></select>
     <label class="lbl web-dev">الصوت يطلع من</label><select id="outSel" class="web-dev" onchange="NQPhone.setSink(this.value, this.options[this.selectedIndex].text)"></select>
     <div class="v-tips">أحسن جودة: سماعة رأس بمايك (سلك أو USB) بدل مايك اللابتوب · المايك قريب من بقك · اقفل «تنقية الصوت المتقدمة» لو صوتك بيتقطّع · جرّب بزرار «جرّب صوتك» تحت</div>
+  </div>
+  <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-top:12px">
+    <div class="switch">
+      <div><b>صوت الأرقام</b><small>يطلع صوت لما تدوس على الأرقام وانت بتكتب الرقم</small></div>
+      <label class="tg"><input type="checkbox" id="keyTonePref" checked onchange="NQKeyTone.set(this.checked)"><span></span></label>
+    </div>
   </div>
   <div class="v-lbl">بعد المكالمة</div>
   <div id="keepCard" style="display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px"></div>
@@ -1613,12 +1640,14 @@ html[data-v2][data-theme=dark] body #scrDial .dialpill button.on { background:rg
     </div>
   </div>
 </div>
+<div class="sheet-bg" id="dialMenu" onclick="if(event.target===this)NQDialMenu.close()">
+  <div class="sheet dmenu" id="dialMenuList"></div>
+</div>
 <div class="sheet-bg" id="bookList" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="sheet bookf">
     <h3>الأرقام المحفوظة</h3>
     <input id="bkQ" type="search" placeholder="دوّر بالاسم أو الرقم" oninput="NQBook.renderList()">
     <div class="booklist" id="bkRows"></div>
-    <div class="row2"><button class="btn light app-only" onclick="NQBook.fromPhone()">📱 من جهات اتصال الموبايل</button><button class="btn light" onclick="$('bookList').classList.remove('on')">قفل</button></div>
   </div>
 </div>
 
@@ -2272,13 +2301,59 @@ setTimeout(() => { try { NQHome.render(); } catch (e) {} }, 1500); window.addEve
 
 /* ---------- keypads ---------- */
 const KEYS = [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]];
+/* صوت الأرقام وانت بتكتب الرقم (زي التليفون العادي) — يتقفل من الإعدادات */
+const NQKeyTone = {
+  F: { "1":[697,1209],"2":[697,1336],"3":[697,1477],"4":[770,1209],"5":[770,1336],"6":[770,1477],"7":[852,1209],"8":[852,1336],"9":[852,1477],"*":[941,1209],"0":[941,1336],"#":[941,1477],"+":[941,1336] },
+  on() { return NQPrefs.get("keyTone", true) !== false; },
+  set(v) { NQPrefs.set("keyTone", !!v); if (v) this.play("5"); },
+  play(d) {
+    if (!this.on()) return; const f = this.F[d]; if (!f) return;
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      if (!this.ctx || this.ctx.state === "closed") this.ctx = new C({ latencyHint: "interactive" });
+      const ctx = this.ctx; if (ctx.state === "suspended") ctx.resume();
+      const t = ctx.currentTime, g = ctx.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .008); g.gain.setValueAtTime(.12, t + .11); g.gain.linearRampToValueAtTime(0, t + .14);
+      g.connect(ctx.destination);
+      f.forEach(hz => { const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = hz; o.connect(g); o.start(t); o.stop(t + .15); });
+    } catch (e) {}
+  }
+};
+document.addEventListener("DOMContentLoaded", () => { const c = document.getElementById("keyTonePref"); if (c) c.checked = NQKeyTone.on(); });
+/* قايمة النقط التلاتة في شاشة الاتصال: كل الاختيارات التانية هنا، والشاشة نفسها اتصال بس */
+const NQDialMenu = {
+  items() {
+    const n = ($("dialNum").value || "").trim(), ok = n.replace(/\D/g, "").length >= 6;
+    let todo = 0; try { todo = +($("todoBadge").textContent || 0) || 0; } catch (e) {}
+    return [
+      ok && ["💾", "حفظ الرقم / بياناته", () => NQBook.open(n)],
+      ["📒", "الأرقام المحفوظة", () => NQBook.list()],
+      ["🔁", "التحويلات", () => NQDir.open()],
+      ["✅", "مهام اليوم" + (todo ? " (" + todo + ")" : ""), () => NQTodo.open()],
+      ["📋", "لصق رقم", () => dialPaste()],
+      ["👤", "بياناتي", () => NQMe.show()],
+    ].filter(Boolean);
+  },
+  open() {
+    const box = $("dialMenuList"); box.innerHTML = "";
+    this.items().forEach(([ic, t, fn]) => { const b = document.createElement("button"); b.innerHTML = `<span>${ic}</span>${esc(t)}`; b.onclick = () => { this.close(); fn(); }; box.appendChild(b); });
+    $("dialMenu").classList.add("on");
+  },
+  close() { $("dialMenu").classList.remove("on"); }
+};
+(function () { // زرار المسح يظهر بس لما يكون فيه رقم — من غير ما الشاشة تتحرك
+  const sync = () => { try { const n = $("dialNum"); $("scrDial").classList.toggle("hasnum", !!n.value); } catch (e) {} };
+  document.addEventListener("DOMContentLoaded", () => { try { $("dialNum").addEventListener("input", sync); sync(); } catch (e) {} });
+  setInterval(sync, 700);
+  setInterval(() => { try { const t = +($("todoBadge").textContent || 0) || 0, b = $("dialMenuBadge"); b.textContent = t ? "" : ""; b.style.display = t ? "" : "none"; } catch (e) {} }, 3000);
+})();
 function buildPad(el, onKey) {
   el.innerHTML = "";
   KEYS.forEach(([d, l]) => {
     const b = document.createElement("button");
     b.className = "key"; b.innerHTML = `${d}<small>${l}</small>`;
     let longFired = false, t = null;
-    b.onclick = () => { if (longFired) { longFired = false; return; } onKey(d); };
+    b.onclick = () => { if (longFired) { longFired = false; return; } if (el.id === "keypad") NQKeyTone.play(d); onKey(d); };
     if (d === "0") {
       b.onpointerdown = () => { longFired = false; t = setTimeout(() => { longFired = true; onKey("+"); }, 600); };
       b.onpointerup = b.onpointerleave = () => clearTimeout(t);
