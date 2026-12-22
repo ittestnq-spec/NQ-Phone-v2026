@@ -48,7 +48,7 @@ need(probe is not None, "كود الفحص موجود")
 
 # ---------- السيرفر واللوحة بيعرفوا الحدث
 diag = (R / "server/diag.py").read_text(encoding="utf-8")
-need('"tense", "blank",' in diag and '"mem_high", "blank"}' in diag, "السيرفر بيقبل blank ويعدّه مشكلة")
+need('"tense", "blank",' in diag and '"mem_high", "blank"' in diag, "السيرفر بيقبل blank ويعدّه مشكلة")
 idx = (R / "server/static/index.html").read_text(encoding="utf-8")
 need("blank:'شاشة التليفون فضيت" in idx, "اسم الحدث بالعربي في صحة الأجهزة")
 

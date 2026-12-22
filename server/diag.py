@@ -30,10 +30,11 @@ KINDS = {
     "js_err", "freeze", "net_on", "net_off", "mic_err", "report", "sleep", "wake",
     "render_gone", "unresponsive", "responsive", "gpu_gone", "load_fail", "main_err", "mem_high", "reload",
     "ring_ui", "netcheck", "reconnect", "tense", "blank",
+    "hs_off", "hs_on",   # السماعة فصلت / رجعت
 }
 # اللي بيتعد «مشكلة» في الملخص
 PROBLEM = {"reg_fail", "ws_down", "call_bad", "ice_fail", "js_err", "freeze", "net_off", "mic_err",
-           "render_gone", "unresponsive", "gpu_gone", "load_fail", "main_err", "mem_high", "blank"}
+           "render_gone", "unresponsive", "gpu_gone", "load_fail", "main_err", "mem_high", "blank", "hs_off"}
 HDR = {"Access-Control-Allow-Origin": "*"}
 
 
@@ -179,7 +180,8 @@ def diag_summary(days: int = 1):
     per: dict = {}
     for e in ev:
         x = per.setdefault(e["ext"], {"ext": e["ext"], "name": names.get(e["ext"], ""), "devices": {}, "last": "",
-                                      "counts": {}, "calls": 0, "bad": 0, "mos": [], "reports": [], "errors": []})
+                                      "counts": {}, "calls": 0, "bad": 0, "mos": [], "reports": [], "errors": [],
+                                      "hs": {"off": 0, "inCall": 0, "names": {}, "last": ""}})
         x["last"] = max(x["last"], e.get("t", ""))
         x["devices"][e.get("dev") or "?"] = {"app": e.get("app", ""), "kind": _platform(e.get("app", "")), "last": e.get("t", "")}
         k = e["k"]
@@ -192,6 +194,12 @@ def diag_summary(days: int = 1):
                 x["mos"].append(q["mos"])
             if k == "call_bad":
                 x["bad"] += 1
+        if k == "hs_off":
+            h = x["hs"]; h["off"] += 1; h["last"] = max(h["last"], e.get("t", ""))
+            if d.get("call"):
+                h["inCall"] += 1
+            nm = _clip(e.get("m"), 60) or "سماعة"
+            h["names"][nm] = h["names"].get(nm, 0) + 1
         if k == "report":
             x["reports"].append({"t": e["t"], "m": e.get("m", ""), "app": e.get("app", "")})
         if k in PROBLEM and k not in ("net_off",):
@@ -204,12 +212,14 @@ def diag_summary(days: int = 1):
         # درجة بسيطة: كل ما تقل كل ما الجهاز يحتاج متابعة
         score = 100 - min(100, c.get("ws_down", 0) * 3 + c.get("reg_fail", 0) * 5 + c.get("freeze", 0) * 2
                           + c.get("unresponsive", 0) * 8 + c.get("render_gone", 0) * 10 + c.get("gpu_gone", 0) * 6 + c.get("blank", 0) * 6
-                          + c.get("js_err", 0) + x["bad"] * 4 + c.get("ice_fail", 0) * 6 + c.get("mic_err", 0) * 6
+                          + c.get("js_err", 0) + c.get("hs_off", 0) * 3 + x["bad"] * 4 + c.get("ice_fail", 0) * 6 + c.get("mic_err", 0) * 6
                           + (max(0, 3.6 - mos) * 30 if mos is not None else 0))
         rows.append({"ext": x["ext"], "name": x["name"], "last": x["last"],
                      "devices": sorted(x["devices"].values(), key=lambda d: d["last"], reverse=True),
                      "counts": c, "calls": x["calls"], "badCalls": x["bad"], "mos": mos, "problems": problems,
-                     "score": round(score), "reports": x["reports"][-5:], "lastErrors": x["errors"][-5:]})
+                     "score": round(score), "headset": {"off": x["hs"]["off"], "inCall": x["hs"]["inCall"], "last": x["hs"]["last"],
+                                                     "names": sorted(x["hs"]["names"], key=lambda n: -x["hs"]["names"][n])[:3]},
+                     "reports": x["reports"][-5:], "lastErrors": x["errors"][-5:]})
     rows.sort(key=lambda r: (r["score"], r["name"] or r["ext"]))
     reports = sorted([dict(r, ext=x["ext"], name=x["name"]) for x in per.values() for r in x["reports"]],
                      key=lambda r: r["t"], reverse=True)[:30]

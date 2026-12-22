@@ -2379,6 +2379,65 @@ const NQDialMenu = {
   setInterval(sync, 700);
   setInterval(() => { try { const t = +($("todoBadge").textContent || 0) || 0, b = $("dialMenuBadge"); b.textContent = t ? "" : ""; b.style.display = t ? "" : "none"; } catch (e) {} }, 3000);
 })();
+/* السماعة (Shokz وغيرها) فصلت / رجعت — من غير ما المكالمة تقف:
+   فصلت وانت في مكالمة → نكمّل على مايك الكمبيوتر ونقول للموظف. رجعت → نرجع لمايكها وسماعتها لوحدنا.
+   كل فصل/رجوع بيتسجل (hs_off / hs_on) علشان تقرير «السماعات» في لوحة التحكم. */
+const NQHeadset = {
+  ins: null, outs: null, busy: false,
+  isBuiltIn(l) { return /internal|built-?in|realtek|array|stereo mix|مدمج|داخلي|microphone array/i.test(l || ""); },
+  async snap() {
+    const L = await navigator.mediaDevices.enumerateDevices();
+    const pick = k => { const m = new Map(); L.filter(d => d.kind === k && d.deviceId && !/^(default|communications)$/.test(d.deviceId)).forEach(d => m.set(d.deviceId, d.label || "")); return m; };
+    return { ins: pick("audioinput"), outs: pick("audiooutput") };
+  },
+  init() {
+    if (window.Android || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    this.snap().then(x => { this.ins = x.ins; this.outs = x.outs; }).catch(() => {});
+    try { navigator.mediaDevices.addEventListener("devicechange", () => { clearTimeout(this._t); this._t = setTimeout(() => this.chg().catch(() => {}), 700); }); } catch (e) {}
+  },
+  curMicId() { try { const s = NQPhone.session, snd = s && NQGuard._sender(s), t = snd && snd.track; return (t && t.getSettings && t.getSettings().deviceId) || ""; } catch (e) { return ""; } },
+  inCall() { return !!(NQPhone.session && NQPhone.callStart && NQGuard.s && NQGuard.mic); },
+  resink() {
+    const sink = store.get("nq_sink", "");
+    try { const a = $("remoteAudio"); if (a && a.setSinkId) a.setSinkId(sink || "").catch(() => {}); } catch (e) {}
+    try { if (NQAudio.rctx && NQAudio.rctx.setSinkId) NQAudio.rctx.setSinkId(sink || "").catch(() => {}); } catch (e) {}
+  },
+  async chg() {
+    if (this.busy) return; this.busy = true;
+    try {
+      const now = await this.snap(), was = this.ins || new Map(), wasO = this.outs || new Map();
+      this.ins = now.ins; this.outs = now.outs;
+      const gone = [...was.keys()].filter(k => !now.ins.has(k)), came = [...now.ins.keys()].filter(k => !was.has(k));
+      const goneO = [...wasO.keys()].filter(k => !now.outs.has(k)), cameO = [...now.outs.keys()].filter(k => !wasO.has(k));
+      const lbl = (ids, m) => ids.map(k => m.get(k)).filter(Boolean).join(" / ").slice(0, 60);
+      const hsGone = gone.filter(k => !this.isBuiltIn(was.get(k))), hsCame = came.filter(k => !this.isBuiltIn(now.ins.get(k)));
+      const call = this.inCall();
+      if (hsGone.length || (goneO.length && !gone.length && goneO.some(k => !this.isBuiltIn(wasO.get(k))))) {
+        const name = lbl(hsGone, was) || lbl(goneO, wasO);
+        NQDiag.add("hs_off", name, { call: call ? 1 : 0, num: call ? (NQPhone.peer || "") : "" });
+        if (call) {
+          const cur = this.curMicId();
+          if (!cur || gone.includes(cur)) { NQGuard.mic.lastFix = 0; await NQGuard._reacquire(NQGuard._sender(NQPhone.session), "headset off"); }
+          this.resink();
+          toast("🎧 السماعة فصلت — المكالمة شغالة دلوقتي على مايك وسماعة الكمبيوتر");
+        } else toast("🎧 السماعة فصلت — اتأكد إنها مشحونة وإن الفلاشة متركّبة");
+        return;
+      }
+      if (hsCame.length || cameO.some(k => !this.isBuiltIn(now.outs.get(k)))) {
+        const name = lbl(hsCame, now.ins) || lbl(cameO, now.outs);
+        NQDiag.add("hs_on", name, { call: call ? 1 : 0 });
+        if (call) {
+          await new Promise(r => setTimeout(r, 900));   // الويندوز بياخد ثانية يخليها الافتراضية
+          const want = NQPrefs.get("micId", ""), cur = this.curMicId();
+          if (!want || want !== cur) { NQGuard.mic.lastFix = 0; await NQGuard._reacquire(NQGuard._sender(NQPhone.session), "headset back"); }
+          this.resink();
+          toast("🎧 السماعة رجعت — المكالمة شغالة عليها");
+        } else toast("🎧 السماعة اتوصلت");
+      }
+    } finally { this.busy = false; }
+  }
+};
+document.addEventListener("DOMContentLoaded", () => { try { NQHeadset.init(); } catch (e) {} });
 function buildPad(el, onKey) {
   el.innerHTML = "";
   KEYS.forEach(([d, l]) => {
