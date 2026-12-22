@@ -2909,14 +2909,19 @@ const NQDiag = {
     };
   },
   /* نهاية المكالمة: «call» عادي، و«call_bad» لو اتقطعت لسبب تقني أو الصوت كان وحش */
+  NOANS_503_AFTER: 25,   // ثانية: 503 بعد كده = العميل مارّدش (مش الخط)
   callEnd(s, info, ev) {
     let q = null; try { q = s.connection && s.connection._nqQ ? s.connection._nqQ() : null; } catch (e) {}
     const m = ev && ev.message, code = m && m.status_code;
     const cause = String((info && info.cause) || "");
+    // الجيت واي (Dinstar) لما العميل مايردش بعد ما يرن كتير بيرجّع 503 بدل «لم يرد» → دي مش مشكلة تقنية
+    const waited = info.started ? Math.round((Date.now() - Date.parse(info.started)) / 1000) : 0;
+    const noAns503 = !info.answered && info.direction === "out" && (code === 503 || code === 502) && waited >= NQDiag.NOANS_503_AFTER;
     const tech = /Connection Error|Internal Error|WebRTC Error|RTP Timeout|Bad Media Description|Missing SDP|Incompatible SDP|Dialog Error|User Denied Media Access|Authentication Error/i.test(cause)
-      || (!info.answered && info.direction === "out" && (code === 488 || code === 500 || code === 503 || (code === 403 && !/Forbidden/i.test(cause))));
+      || (!info.answered && info.direction === "out" && !noAns503 && (code === 488 || code === 500 || code === 503 || (code === 403 && !/Forbidden/i.test(cause))));
     const poor = q && (q.mos < 3.5 || (q.loss || 0) > 3) && info.duration > 5;
     const d = { dir: info.direction, num: info.number, ans: info.answered ? 1 : 0, dur: info.duration, code: code || 0 };
+    if (noAns503) { d.noans = 1; d.wait = waited; }
     if (q) d.q = q;
     if (s && s._nqSig) d.sig = s._nqSig;
     if (/Media Access/i.test(cause)) this.add("mic_err", cause, d);
@@ -3371,6 +3376,9 @@ const NQPhone = {
       return { k: "off", icon: "📴", t: "الموبايل مقفول أو خارج التغطية", retry: true };
     if (q === 1 || q === 22 || q === 28 || code === 404 || code === 484 || /Address Incomplete|Not Found/i.test(cause))
       return { k: "bad", icon: "❌", t: "الرقم غلط أو مش موجود", d: "اتأكد من الرقم (ومن كود الدولة لو دولي)" };
+    const waited = NQPhone.started ? Math.round((Date.now() - +NQPhone.started) / 1000) : 0;
+    if ((code === 503 || code === 502 || q === 34) && waited >= NQDiag.NOANS_503_AFTER)
+      return { k: "noans", icon: "⏱️", t: "لم يرد", d: `رن ${waited} ثانية من غير رد`, retry: true };
     if (q === 34 || q === 38 || q === 41 || q === 42 || code === 503 || code === 502)
       return { k: "net", icon: "📶", t: "الخط مشغول أو مفيش شبكة على الشريحة", d: "جرّب تاني بعد دقيقة", retry: true };
     if (code === 403) return { k: "deny", icon: "⛔", t: "التحويلة مش مسموحلها تتصل بره" };
