@@ -432,7 +432,9 @@ cat > /usr/local/bin/nq-setkey <<'KEY'
 # sudo nq-setkey update   -> مصدر التحديث (nq-update): الريبو + توكن قراءة لو Private
 set -e
 F=/etc/nq-calls/env
-setv() { local n=$1 v=$2; grep -v "^$n=" "$F" > "$F.tmp" || true; printf '%s=%s\n' "$n" "$v" >> "$F.tmp"; cat "$F.tmp" > "$F"; rm -f "$F.tmp"; }
+# 4.73: grep -a (الملف يتقري كنص دايمًا) + القيمة بتتنضف من أي حرف تحكم أو حرف بايظ (مسح حرف عربي في الطرفية بيسيب نص بايت)
+clean() { printf '%s' "$1" | LC_ALL=C.UTF-8 iconv -f UTF-8 -t UTF-8 -c 2>/dev/null | tr -d '\000-\037\177' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+setv() { local n=$1 v; v=$(clean "$2"); grep -a -v "^$n=" "$F" > "$F.tmp" || true; printf '%s=%s\n' "$n" "$v" >> "$F.tmp"; cat "$F.tmp" > "$F"; rm -f "$F.tmp"; }
 if [[ "${1:-}" == update ]]; then
   CUR=$(grep -s '^NQ_UPDATE_REPO=' "$F" | tail -1 | cut -d= -f2- || true)
   read -rp "رابط الريبو [${CUR:-https://github.com/ittestnq-spec/NQ-Phone-v2026}]: " R
@@ -462,8 +464,24 @@ if [[ "${1:-}" == apple ]]; then
   exit 0
 fi
 if [[ "${1:-}" == crm-login ]]; then
-  read -rp "يوزر الـ CRM: " U; read -rsp "باسورد الـ CRM: " P; echo; read -rp "companyDB (لو مش عارفه سيبه فاضي): " D
+  # companyDB: بنقترح اللي جوه التوكن القديم (CompanyDB) أو اللي متسجل قبل كده — الـ CRM بيرفض لو فاضي
+  DD=$(python3 - "$F" <<'PYD' 2>/dev/null || true
+import sys,base64,json
+env={}
+for l in open(sys.argv[1],encoding="utf-8",errors="ignore"):
+    if "=" in l: k,v=l.rstrip("\n").split("=",1); env[k]=v.strip().strip('"')
+d=env.get("NQ_CRM_DB","")
+if not d and env.get("NQ_CRM_TOKEN","").count(".")==2:
+    try:
+        p=env["NQ_CRM_TOKEN"].split(".")[1]; p+="="*(-len(p)%4); d=json.loads(base64.urlsafe_b64decode(p)).get("CompanyDB","")
+    except Exception: d=""
+print(d)
+PYD
+)
+  read -rp "يوزر الـ CRM: " U; read -rsp "باسورد الـ CRM: " P; echo; read -rp "companyDB [${DD:-لازم يتكتب}]: " D
+  U=$(clean "$U"); D=$(clean "${D:-$DD}")
   [[ -n "$U" && -n "$P" ]] || { echo "✖ لازم يوزر وباسورد"; exit 1; }
+  [[ -n "$D" ]] || { echo "✖ لازم companyDB (اسم قاعدة بيانات الشركة في الـ CRM)"; exit 1; }
   setv NQ_CRM_USER "$U"; setv NQ_CRM_PASS "$P"; setv NQ_CRM_DB "$D"
   BASE=$(python3 -c "import json;from urllib.parse import urlsplit as u;x=u(json.load(open('/var/lib/nq-calls/crm.json')).get('url') or 'https://national-quality-api-site-nq.premiumasp.net/');print(x.scheme+'://'+x.netloc)" 2>/dev/null || echo https://national-quality-api-site-nq.premiumasp.net)
   BODY=$(U="$U" P="$P" D="$D" python3 -c "import json,os;print(json.dumps({'username':os.environ['U'],'password':os.environ['P'],'companyDB':os.environ['D']}))")
