@@ -1563,7 +1563,7 @@ const DG_K={reg_fail:'فشل الدخول على السنترال',ws_down:'ات
   call:'مكالمة',call_bad:'مكالمة فيها مشكلة',ice_fail:'الصوت مقدرش يوصل (ICE)',ice_drop:'الصوت اتقطع لحظيًا',js_err:'خطأ في البرنامج',freeze:'الصفحة هنّجت',
   net_off:'النت فصل',net_on:'النت رجع',mic_err:'مشكلة في المايك',report:'📣 بلاغ من الموظف',sleep:'الجهاز نام',wake:'الجهاز صحي',
   render_gone:'الشاشة وقعت واتفتحت تاني',unresponsive:'البرنامج علّق',responsive:'البرنامج رجع يستجيب',gpu_gone:'كارت الشاشة وقع',blank:'شاشة التليفون فضيت واتصلّحت لوحدها',load_fail:'مقدرش يفتح الصفحة',
-  main_err:'خطأ في البرنامج الأساسي',mem_high:'الذاكرة عالية',reload:'البرنامج عمل إعادة تحميل',start:'البرنامج اشتغل'};
+  hs_off:'🎧 السماعة فصلت',hs_on:'🎧 السماعة رجعت',main_err:'خطأ في البرنامج الأساسي',mem_high:'الذاكرة عالية',reload:'البرنامج عمل إعادة تحميل',start:'البرنامج اشتغل'};
 function dgTime(t){try{return new Date(t).toLocaleString('ar-EG',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}catch(e){return t}}
 function dgScoreCls(s){return s>=85?'b-ans':s>=60?'b-no':'b-miss'}
 function dgMos(m){return m==null?'—':`<span class="badge ${m>=4?'b-ans':m>=3.5?'b-no':'b-miss'}">${m.toFixed(1)}</span>`}
@@ -1578,16 +1578,18 @@ async function loadDiag(){
     <div class="kpi ${need?'red':''}"><div class="l">محتاجة متابعة</div><div class="v">${need}</div></div>
     <div class="kpi ${c('ws_down')+c('reg_fail')?'orange':''}"><div class="l">فصل من السنترال</div><div class="v">${c('ws_down')+c('reg_fail')}</div></div>
     <div class="kpi ${c('unresponsive')+c('render_gone')+c('freeze')?'orange':''}"><div class="l">تهنيج / وقوع</div><div class="v">${c('unresponsive')+c('render_gone')+c('freeze')}</div></div>
+    <div class="kpi ${c('hs_off')?'orange':''}"><div class="l">🎧 فصل السماعة</div><div class="v">${c('hs_off')}</div></div>
     <div class="kpi ${bad?'red':''}"><div class="l">مكالمات فيها مشكلة</div><div class="v">${bad}<small class="muted" style="font-size:13px"> / ${calls}</small></div></div>`;
   $('dgReports').innerHTML=DG.reports.length?`<div class="card" style="margin-bottom:14px"><h3>📣 بلاغات الموظفين</h3>${DG.reports.map(r=>`<div style="padding:7px 0;border-bottom:1px solid var(--border)"><b>${esc(r.name||r.ext)}</b> <span class="muted">(${esc(r.ext)} · ${esc(r.app)} · ${esc(dgTime(r.t))})</span><div>${esc(r.m)||'<span class="muted">من غير وصف</span>'}</div></div>`).join('')}</div>`:'';
   if(!R.length){$('dgTbl').innerHTML='<tr><td class="muted c" style="padding:24px">لسه مفيش بيانات — الأجهزة بتبعت أول ما الموظفين يفتحوا النسخة الجديدة من البرنامج</td></tr>';$('dgEvents').innerHTML='';return}
-  $('dgTbl').innerHTML=`<tr><th>الموظف</th><th class="c">الحالة</th><th>الأجهزة</th><th class="c">آخر ظهور</th><th class="c">فصل من السنترال</th><th class="c">تهنيج / وقوع</th><th class="c">أخطاء</th><th class="c">مكالمات بمشكلة</th><th class="c">جودة الصوت</th><th class="c">بلاغات</th></tr>`+
+  $('dgTbl').innerHTML=`<tr><th>الموظف</th><th class="c">الحالة</th><th>الأجهزة</th><th class="c">آخر ظهور</th><th class="c">فصل من السنترال</th><th class="c">تهنيج / وقوع</th><th class="c">🎧 فصل السماعة</th><th class="c">أخطاء</th><th class="c">مكالمات بمشكلة</th><th class="c">جودة الصوت</th><th class="c">بلاغات</th></tr>`+
     R.map(x=>{const k=x.counts;return `<tr style="cursor:pointer" onclick="dgOpen('${jsq(x.ext)}')"><td><b>${esc(x.name||'—')}</b> <span class="muted">${esc(x.ext)}</span></td>
       <td class="c"><span class="badge ${dgScoreCls(x.score)}">${x.score}</span></td>
       <td style="font-size:12px">${x.devices.map(d=>`${esc(d.kind)} <span class="muted">${esc(d.app)}</span>`).join('<br>')}</td>
       <td class="c" style="font-size:12px">${esc(dgTime(x.last))}</td>
       <td class="c">${(k.ws_down||0)+(k.reg_fail||0)||'—'}</td>
       <td class="c">${(k.unresponsive||0)+(k.render_gone||0)+(k.freeze||0)+(k.gpu_gone||0)+(k.blank||0)||'—'}</td>
+      <td class="c">${x.headset&&x.headset.off?`<span class="badge ${x.headset.off>=5?'b-miss':'b-no'}">${x.headset.off}</span>${x.headset.inCall?`<div class="muted" style="font-size:11px">${x.headset.inCall} في مكالمة</div>`:''}${x.headset.names&&x.headset.names.length?`<div class="muted" style="font-size:11px">${esc(x.headset.names[0])}</div>`:''}`:'—'}</td>
       <td class="c">${(k.js_err||0)+(k.main_err||0)+(k.mic_err||0)+(k.load_fail||0)||'—'}</td>
       <td class="c">${x.badCalls?`${x.badCalls} / ${x.calls}`:x.calls?`0 / ${x.calls}`:'—'}</td>
       <td class="c">${dgMos(x.mos)}</td><td class="c">${x.reports.length||'—'}</td></tr>`}).join('');
@@ -1598,10 +1600,11 @@ async function dgOpen(ext){
   $('dgEvents').innerHTML='<div class="card">بيحمّل…</div>';
   let d;try{d=await (await fetch(`${API_BASE}/diag/events?ext=${encodeURIComponent(ext)}&days=${DG_DAYS}`,{cache:'no-store'})).json();}catch(e){$('dgEvents').innerHTML=`<div class="card">تعذّر: ${esc(e.message)}</div>`;return}
   const det=e=>{const d=e.d||{},q=d.q||{},p=[];
+    if(e.k==='hs_off'||e.k==='hs_on'){if(d.call)p.push('وقت مكالمة'+(d.num?' مع '+d.num:''));}
     if(e.k==='call'||e.k==='call_bad'){p.push(d.dir==='in'?'واردة':'صادرة');if(d.num)p.push(d.num);if(d.dur!=null)p.push(d.dur+' ث');if(q.mos!=null)p.push('جودة '+q.mos);if(q.rtt!=null)p.push('تأخير '+Math.round(q.rtt)+'ms');if(q.jit!=null)p.push('تذبذب '+Math.round(q.jit)+'ms');if(q.loss!=null)p.push('فقد '+q.loss+'%');if(q.relay)p.push('TURN');}
     if(d.ms)p.push(Math.round(d.ms/1000)+' ث');if(d.code)p.push('كود '+d.code);if(d.reason)p.push(d.reason);if(d.down)p.push('كان مفصول '+Math.round(d.down/1000)+' ث');if(d.mb)p.push(d.mb+' MB');if(d.src&&d.line)p.push(d.src+':'+d.line);
     return p.map(esc).join(' · ')};
-  const bad=new Set(['reg_fail','ws_down','call_bad','ice_fail','js_err','freeze','mic_err','render_gone','unresponsive','gpu_gone','load_fail','main_err','mem_high','report','blank']);
+  const bad=new Set(['hs_off','reg_fail','ws_down','call_bad','ice_fail','js_err','freeze','mic_err','render_gone','unresponsive','gpu_gone','load_fail','main_err','mem_high','report','blank']);
   $('dgEvents').innerHTML=`<div class="card" style="margin-top:14px"><h3>📋 تفاصيل ${esc(x.name||ext)} <span class="muted">(${esc(ext)}) — آخر ${d.events.length} حدث</span></h3>
     <div class="tw" style="max-height:520px;overflow:auto"><table><tr><th>الوقت</th><th>الحدث</th><th>التفاصيل</th><th>الجهاز</th></tr>
     ${d.events.map(e=>`<tr${bad.has(e.k)?' style="background:rgba(214,69,65,.07)"':''}><td style="white-space:nowrap;font-size:12px">${esc(dgTime(e.t))}</td><td><b>${esc(DG_K[e.k]||e.k)}</b>${e.m&&e.k!=='start'?`<div class="muted" style="font-size:12px">${esc(e.m)}</div>`:''}</td><td style="font-size:12px">${det(e)}</td><td class="muted" style="font-size:12px">${esc(e.app||'')}</td></tr>`).join('')}</table></div></div>`;
