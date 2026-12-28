@@ -406,18 +406,20 @@ function setFocusMode(on) {
     setSection("phone"); showWin();
     if (dashV) dashV.setVisible(false);
     // 2.8.8: شكل موبايل (زي الآيفون) — 360×740 بدل 420 بعرض الشاشة، والشريط اللي فوق بيتسحب منه الشباك
-    win.setMinimumSize(300, 520);
+    // 2.8.9: الشباك بيكبر ويصغر بالسحب من أطرافه (أصغر حاجة 260×440)، والأرقام بتكبر وتصغر معاه، والمقاس بيتحفظ للمرة الجاية
+    win.setResizable(true); win.setMinimumSize(260, 440); win.setMaximumSize(10000, 10000);
     sideW = 0; topH = 44;
     const b = win.getBounds();
     let wa = null; try { wa = screen.getDisplayMatching(b).workArea; } catch (e) {}
-    // مختصر — 320×600 على قد المحتوى (الرقم فوق، صف أيقونات، الأرقام، زرار الاتصال)
-    const fh = Math.min(600, wa ? wa.height - 16 : 600);
-    const fx = wa ? Math.min(Math.max(b.x, wa.x), wa.x + wa.width - 320) : b.x, fy = wa ? Math.min(Math.max(b.y, wa.y), wa.y + wa.height - fh) : b.y;
-    win.setBounds({ x: fx, y: fy, width: 320, height: fh });
+    const fs0 = readCfg().focusSize || {};
+    const fw = Math.max(260, Math.min(fs0.w || 320, wa ? wa.width : 2000)), fh = Math.max(440, Math.min(fs0.h || 600, wa ? wa.height - 16 : 2000));
+    const fx = wa ? Math.min(Math.max(b.x, wa.x), wa.x + wa.width - fw) : b.x, fy = wa ? Math.min(Math.max(b.y, wa.y), wa.y + wa.height - fh) : b.y;
+    win.setBounds({ x: fx, y: fy, width: fw, height: fh });
     send("shell:focus", true);
     try { phoneV && phoneV.webContents.send("nq:focus", true); } catch (e) {}
     layout();
   } else {
+    try { const fb = win.getBounds(); writeCfg({ focusSize: { w: fb.width, h: fb.height } }); } catch (e) {}
     win.setMinimumSize(MIN_W, MIN_H);
     sideW = 256; topH = 64;
     if (prevBounds) win.setBounds(prevBounds);
