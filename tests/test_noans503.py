@@ -10,8 +10,7 @@ i, j = ph.index("waited >= NQDiag.NOANS_503_AFTER)\n      return { k: \"noans\""
 assert i < j, "قاعدة «لم يرد» لازم تيجي قبل «الخط مشغول»"
 print("PASS noans 503")
 
-# 4.75: صوت من الشبكة من غير «رد» → الجرس يقف، و503 بعدها = «اتقطعت من الجيت واي» (مش «لم يرد») ومكالمة فيها مشكلة
+# 4.75: صوت من الشبكة قبل الرد → جرس الانتظار بتاعنا يقف (مايبقاش صوتين)، و503 بعد رنة طويلة لسه «لم يرد» (HANGUPCAUSE 18)
 assert "packetsReceived" in ph and "s._nqEm" in ph, "اكتشاف الصوت بالباكتات"
-assert "const earlyHeard = !!(s && s._nqSig && s._nqSig.early)" in ph and "&& !earlyHeard;" in ph
-assert 't: "المكالمة اتقطعت من الجيت واي"' in ph
-print("PASS early media cut")
+assert "&& waited >= NQDiag.NOANS_503_AFTER;" in ph and "earlyCut" not in ph
+print("PASS early media tone")
