@@ -2972,12 +2972,15 @@ const NQDiag = {
     const cause = String((info && info.cause) || "");
     // الجيت واي (Dinstar) لما العميل مايردش بعد ما يرن كتير بيرجّع 503 بدل «لم يرد» → دي مش مشكلة تقنية
     const waited = info.started ? Math.round((Date.now() - Date.parse(info.started)) / 1000) : 0;
+    // صوت من الشبكة قبل الرد (رنة الشبكة / نغمة انتظار العميل) عادي — السنترال بيقول HANGUPCAUSE 18 = العميل مارّدش
+    const earlyHeard = !!(s && s._nqSig && s._nqSig.early);
     const noAns503 = !info.answered && info.direction === "out" && (code === 503 || code === 502) && waited >= NQDiag.NOANS_503_AFTER;
     const tech = /Connection Error|Internal Error|WebRTC Error|RTP Timeout|Bad Media Description|Missing SDP|Incompatible SDP|Dialog Error|User Denied Media Access|Authentication Error/i.test(cause)
       || (!info.answered && info.direction === "out" && !noAns503 && (code === 488 || code === 500 || code === 503 || (code === 403 && !/Forbidden/i.test(cause))));
     const poor = q && (q.mos < 3.5 || (q.loss || 0) > 3) && info.duration > 5;
     const d = { dir: info.direction, num: info.number, ans: info.answered ? 1 : 0, dur: info.duration, code: code || 0 };
     if (noAns503) { d.noans = 1; d.wait = waited; }
+    if (earlyHeard && !info.answered) d.early = 1;
     if (q) d.q = q;
     if (s && s._nqSig) d.sig = s._nqSig;
     if (/Media Access/i.test(cause)) this.add("mic_err", cause, d);
@@ -3536,6 +3539,7 @@ const NQPhone = {
       NQHistory.add(info);
       $("dialNum").textContent = "";
       if (!info.answered && info.direction === "out") {
+        if (s && s._nqSig) NQPhone._lastSig = s._nqSig;
         const st = NQPhone.outcome(ev, info, this._ringAt, this._userHang);
         info.outcome = st ? st.k : "";
         const box = $("dialErr");
@@ -5534,12 +5538,12 @@ const NQGuard = {
   wire(s, dir) {
     if (!IS_DESK) return;
     if (s._nqSig) return this._adopt(s, dir);   // مكالمة معلّقة رجعت — متوصّلة قبل كده
-    NQPhone._nqTimeout = false;
+    NQPhone._nqTimeout = false; NQPhone._lastSig = null;
     const sig = s._nqSig = { p: 0, pms: 0, early: 0, ems: 0, ans: 0, fix: "" };
     const t0 = Date.now();
     s.on("progress", e => { const c = (e && e.response && e.response.status_code) || 0; if (!sig.p) { sig.p = c || 1; sig.pms = Date.now() - t0; } });
     s.on("accepted", () => { sig.ans = Date.now() - t0; if (this.s === s && dir === "out") { this._toneOff(); this._chime(); } });
-    const fin = () => { if (this.s !== s) return; this._stop();
+    const fin = () => { NQPhone._lastSig = sig; if (this.s !== s) return; this._stop();
       // لو رجعنا لمكالمة معلّقة نكمّل نراقبها
       setTimeout(() => { const c = NQPhone.session; if (!this.s && c && !c.isEnded() && c._nqSig) this._adopt(c, NQPhone.direction); }, 600); };
     s.on("ended", fin); s.on("failed", fin);
@@ -5567,8 +5571,19 @@ const NQGuard = {
     if (NQPhone.callStart && !NQPhone.held && !NQPhone.conf) { this._micCheck(s); this._rxCheck(); }
   },
   /* صوت بييجي من الشبكة قبل الرد (رنين حقيقي early media) — ساعتها نسكّت نغمتنا */
+  /* 4.75: كمان لو الصوت بيوصل باكتات متواصلة (حتى لو audioLevel مش متاح) — الجيت واي ساعات بيفتح صوت العميل من غير «رد»،
+     ومن قبل كده البرنامج كان مش شايفه فيكمّل جرس الانتظار فوق صوت العميل */
   async _earlyAudio(s) {
-    try { const st = await s.connection.getStats(); let lv = 0; st.forEach(r => { if (r.type === "inbound-rtp" && r.kind === "audio" && typeof r.audioLevel === "number") lv = Math.max(lv, r.audioLevel); }); return lv > 0.02; } catch (e) { return false; }
+    try {
+      const st = await s.connection.getStats(); let lv = 0, pk = -1, en = -1;
+      st.forEach(r => { if (r.type === "inbound-rtp" && r.kind === "audio") { if (typeof r.audioLevel === "number") lv = Math.max(lv, r.audioLevel); if (typeof r.packetsReceived === "number") pk = r.packetsReceived; if (typeof r.totalAudioEnergy === "number") en = r.totalAudioEnergy; } });
+      if (lv > 0.02) return true;
+      const prev = s._nqEm || { pk: -1, en: -1, n: 0 }, now = Date.now();
+      const flowing = pk >= 0 && prev.pk >= 0 && pk - prev.pk >= 20;            // ~50 باكت في الثانية لما فيه صوت
+      const energy = en >= 0 && prev.en >= 0 && en - prev.en > 1e-4;           // صوت فعلي مش صمت
+      prev.n = flowing && (energy || en < 0) ? prev.n + 1 : 0; prev.pk = pk; prev.en = en; s._nqEm = prev;
+      return prev.n >= 2;                                                        // ثانيتين متواصلين
+    } catch (e) { return false; }
   },
   _sender(s) { try { return s.connection.getSenders().find(x => (x.track && x.track.kind === "audio") || (x.transport && !x.track)) || null; } catch (e) { return null; } },
   async _micCheck(s) {
