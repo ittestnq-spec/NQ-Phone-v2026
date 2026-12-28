@@ -133,6 +133,19 @@ html[data-nq][data-nq] body #logList .v-grp { border-inline-start:3px solid var(
 body.nq-focus #nqFocusExit { display:block; }
 /* الزرار العائم فوق شريط الاتصال، فالشريط بينزل 48px في وضع التركيز عشان ما يتغطاش */
 body.nq-focus #scrDial .topbar { margin-top:48px !important; }
+/* 2.8.8: وضع التركيز بشكل موبايل (زي الآيفون): شباك 360 — لوحة الأرقام بس تحت، أزرار مليانة ومتباعدة، من غير كارت ولا «لوحتي» */
+body.nq-focus #nqFocusExit { top:6px; padding:5px 11px; font-size:12px; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial .topbar { margin-top:36px !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #nqHomeToggle, html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial > #homePanel, html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial .v-today, html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial .dialpill, body.nq-focus #nqHomeToggle { display:none !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial.on { display:flex !important; flex-direction:column !important; align-items:stretch !important; grid-template-columns:none !important; padding:0 16px 18px !important; height:100vh !important; max-height:100vh !important; box-sizing:border-box; overflow:hidden !important; gap:0 !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial > .v-dialcard { flex:1 1 auto !important; display:flex !important; flex-direction:column !important; justify-content:flex-end !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; border:0 !important; box-shadow:none !important; background:transparent !important; min-height:0 !important; grid-column:auto !important; grid-row:auto !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial .display { flex:1 1 auto !important; display:flex !important; flex-direction:column !important; justify-content:flex-end !important; min-height:56px !important; padding-bottom:14px !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial #keypad { display:grid !important; grid-template-columns:repeat(3, 70px) !important; justify-content:center !important; gap:14px 24px !important; margin:0 auto !important; max-width:none !important; width:auto !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial #keypad .key { width:70px !important; height:70px !important; margin:0 !important; border-radius:50% !important; border:0 !important; box-shadow:none !important; background:color-mix(in srgb, var(--n-text) 9%, transparent) !important; font-size:28px !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial #keypad .key:hover { background:color-mix(in srgb, var(--n-text) 15%, transparent) !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial #keypad .key:active { background:color-mix(in srgb, var(--n-text) 24%, transparent) !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial .dialrow { display:grid !important; grid-template-columns:repeat(3, 70px) !important; justify-content:center !important; column-gap:24px !important; align-items:center !important; justify-items:center !important; margin:16px auto 0 !important; padding:0 !important; max-width:none !important; }
+html[data-v2][data-v2][data-v2][data-nq] body.nq-focus #scrDial .dialrow #callBtn { width:70px !important; height:70px !important; }
 
 /* ===== إصلاح 2.6.2: شاشة المكالمة تكمّل جوه الشباك (ديسكتوب بس) =====
    المشكلة (من سكرين شوت المستخدم 2026-12-09): محتوى scrCall أطول من الشباك —
