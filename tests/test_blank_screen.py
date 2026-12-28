@@ -132,8 +132,11 @@ print("PASS 2.8.7 focus layout")
 _css = open("desktop/shell/shell.css", encoding="utf-8").read()
 assert "body.focus::before" in _css and "-webkit-app-region:drag" in _css.split("body.focus::before", 1)[1][:400], "وضع التركيز لازم يبقى فيه شريط يتسحب منه الشباك"
 _m2 = open("desktop/main.js", encoding="utf-8").read()
-assert "width: 320, height: fh" in _m2
+assert "win.setMinimumSize(260, 440)" in _m2 and "focusSize" in _m2
 print("PASS 2.8.8 focus phone")
 _px = open("desktop/phone-extra.js", encoding="utf-8").read()
 assert 'row.id = "nqFocusTabs"' in _px and "#nqFocusTabs" in open("desktop/theme/phone-desktop.css", encoding="utf-8").read()
 print("PASS 2.8.8 compact focus")
+_pd = open("desktop/theme/phone-desktop.css", encoding="utf-8").read()
+assert "--fk:clamp(" in _pd and "var(--fk)" in _pd, "أزرار الوضع المصغّر لازم تكبر وتصغر مع الشباك"
+print("PASS 2.8.9 focus resize")
