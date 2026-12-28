@@ -127,3 +127,13 @@ print("PASS 2.8.6 quit/hang guards")
 _m = (R / "desktop/main.js").read_text(encoding="utf-8") if "R" in dir() else open("desktop/main.js", encoding="utf-8").read()
 assert 'if (focusMode) { sideW = 0; topH = 44; layout(); return; }' in _m, "وضع التركيز لازم يتجاهل مقاس القايمة"
 print("PASS 2.8.7 focus layout")
+
+# ---------- 2.8.8: وضع التركيز بشكل موبايل — الشباك بيتسحب من فوق، ومقاسه 360
+_css = open("desktop/shell/shell.css", encoding="utf-8").read()
+assert "body.focus::before" in _css and "-webkit-app-region:drag" in _css.split("body.focus::before", 1)[1][:400], "وضع التركيز لازم يبقى فيه شريط يتسحب منه الشباك"
+_m2 = open("desktop/main.js", encoding="utf-8").read()
+assert "width: 320, height: fh" in _m2
+print("PASS 2.8.8 focus phone")
+_px = open("desktop/phone-extra.js", encoding="utf-8").read()
+assert 'row.id = "nqFocusTabs"' in _px and "#nqFocusTabs" in open("desktop/theme/phone-desktop.css", encoding="utf-8").read()
+print("PASS 2.8.8 compact focus")

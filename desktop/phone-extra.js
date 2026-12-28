@@ -482,3 +482,27 @@ const __nqEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/
     document.body.appendChild(b);
   }
 })();
+
+/* ---- 2.8.8: صف أيقونات صغير تحت الرقم في الوضع المصغّر (زي الآيفون) — بيظهر بس مع nq-focus ---- */
+(function () {
+  if (window.__nqFocusTabs || !window.NQDesk) return; window.__nqFocusTabs = 1;
+  const ic = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const items = [
+    ["log", "السجل", ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), () => NQLog.open()],
+    ["book", "الأرقام", ic('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'), () => NQBook.list()],
+    ["dir", "التحويلات", ic('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'), () => NQDir.open()],
+    ["sms", "الرسايل", ic('<path d="M4 5h16v11H8l-4 4z"/>'), () => NQSms.open()],
+  ];
+  const mk = () => {
+    const disp = document.querySelector("#scrDial .display"); if (!disp || document.getElementById("nqFocusTabs")) return;
+    const row = document.createElement("div"); row.id = "nqFocusTabs";
+    items.forEach(([k, t, svg, fn]) => {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.k = k; b.title = t;
+      b.innerHTML = svg + "<span>" + t + "</span>";
+      b.onclick = () => { try { fn(); } catch (e) {} };
+      row.appendChild(b);
+    });
+    disp.insertAdjacentElement("afterend", row);
+  };
+  mk(); setTimeout(mk, 1500); document.addEventListener("DOMContentLoaded", mk);
+})();

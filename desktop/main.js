@@ -405,10 +405,15 @@ function setFocusMode(on) {
     try { if (win.isMaximized()) win.unmaximize(); } catch (e) {}
     setSection("phone"); showWin();
     if (dashV) dashV.setVisible(false);
-    win.setMinimumSize(420, 560);
+    // 2.8.8: شكل موبايل (زي الآيفون) — 360×740 بدل 420 بعرض الشاشة، والشريط اللي فوق بيتسحب منه الشباك
+    win.setMinimumSize(300, 520);
     sideW = 0; topH = 44;
     const b = win.getBounds();
-    win.setBounds({ x: b.x, y: b.y, width: 420, height: Math.max(b.height, 640) });
+    let wa = null; try { wa = screen.getDisplayMatching(b).workArea; } catch (e) {}
+    // مختصر — 320×600 على قد المحتوى (الرقم فوق، صف أيقونات، الأرقام، زرار الاتصال)
+    const fh = Math.min(600, wa ? wa.height - 16 : 600);
+    const fx = wa ? Math.min(Math.max(b.x, wa.x), wa.x + wa.width - 320) : b.x, fy = wa ? Math.min(Math.max(b.y, wa.y), wa.y + wa.height - fh) : b.y;
+    win.setBounds({ x: fx, y: fy, width: 320, height: fh });
     send("shell:focus", true);
     try { phoneV && phoneV.webContents.send("nq:focus", true); } catch (e) {}
     layout();

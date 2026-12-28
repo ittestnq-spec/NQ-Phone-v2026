@@ -137,6 +137,8 @@ body.mini .item.act .bdg{background:#E5484D}
 #focusBtn svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 /* الشكل 1 (v2.6.1): وضع التركيز — القايمة والهيدر مخفيين والتليفون مالي الشباك */
 body.focus #side,body.focus #top{display:none !important}
+/* 2.8.8: في وضع التركيز القايمة والهيدر مخفيين فمكانش فيه حتة تتسحب منها الشباك — الشريط اللي فوق (44px) بقى بيتسحب */
+body.focus::before{content:"NQ Phone";position:fixed;top:0;left:0;right:0;height:44px;display:flex;align-items:center;padding:0 14px;font:600 13px system-ui,sans-serif;color:var(--mt,#64748B);-webkit-app-region:drag;z-index:50;box-sizing:border-box}
 /* في التركيز الشريط العلوي (44px) فاضي، فلازم لونه يطابق لون أزرار الويندوز (top في main.js) */
 body.focus{background:#FFFFFF}
 [data-theme=dark] body.focus{background:#13202F}
