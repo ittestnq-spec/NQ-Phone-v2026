@@ -129,3 +129,10 @@ need('html[data-theme="dark"] #nqCallBar' in pd and "#3FC1C4" in pd, "الشري
 need("verChip{display:none}" not in shc, "رقم النسخة لازم يظهر دايماً في الهيدر — قاعدة إخفائه في الأحجام غير الكبيرة لازم تتشال")
 for b in bad: print("✖", b)
 print("ui:", "OK" if not bad else f"{len(bad)} مشكلة"); sys.exit(1 if bad else 0)
+
+# 7.0.39: مودات لوحة الاتصال (ولادي/بناتي) — اختيار في الإعدادات + ستايل للموبايل والويندوز
+_ph = open("app/src/main/assets/phone.html", encoding="utf-8").read()
+assert 'id="dialModePref"' in _ph and "const NQDialMode" in _ph
+assert "html[data-dialmode=boys]" in _ph and "html[data-dialmode=girls]" in _ph
+assert _ph == open("desktop/web/phone/phone.html", encoding="utf-8").read()
+print("PASS dial modes")
