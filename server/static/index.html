@@ -892,7 +892,7 @@ html[data-theme=light] .crm-f select,html[data-theme=light] .crm-sales select{ba
     <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="orgQ" type="search" placeholder="🔍 دوّر بأي حاجة: تحويلة، رقم خط، IMEI، IMSI، اسم، فريق، اسم دخول…" style="flex:1" oninput="orgFilter()"><span id="orgQn" class="muted" style="font-size:12px;white-space:nowrap"></span></div>
     <div id="suspBox" class="susp-box" style="display:none"></div>
     <div class="crm-tw"><table class="crm-tbl">
-      <thead><tr><th>التحويلة</th><th>رقم الخط</th><th>الموظف (من الـ CRM)</th><th>الفريق</th><th>اسم الدخول</th><th>كلمة السر</th><th></th></tr></thead>
+      <thead><tr><th>التحويلة</th><th>رقم الخط</th><th>الموظف (من الـ CRM)</th><th>الفريق</th><th>نوع الشغل / الراتب</th><th>اسم الدخول</th><th>كلمة السر</th><th></th></tr></thead>
       <tbody id="crmSales"></tbody></table></div>
     <button class="btn o sm" style="margin-top:6px" onclick="crmAddRow(undefined,'',true)">＋ تحويلة جديدة</button>
     <button class="btn o sm" style="margin-top:6px" onclick="crmAddSim()" title="لموظف بيتصل من شريحته بس — ملوش تحويلة في السنترال">📱 موظف بالشريحة بس</button>
@@ -2191,11 +2191,13 @@ async function suspSet(ext,on){
   }catch(e){alert('✖ '+e.message)}
 }
 function suspToggle(btn){const e=btn.closest('tr').querySelector('.crm-e').value.trim(); if(!e)return; suspSet(e,!SUSP[e]);}
+let HR={};
 async function openOrg(sec){ if($("orgQ")){$("orgQ").value="";$("orgQn").textContent="";}
   let c;
   try{c=await (await fetch(API_BASE+'/crm/settings',{cache:'no-store'})).json();
     TM=await (await fetch(API_BASE+'/teams',{cache:'no-store'})).json();}catch(e){alert(e.message);return}
   try{LOGINS=await (await fetch(API_BASE+'/logins',{cache:'no-store'})).json();}catch(e){LOGINS={}}
+  try{HR=(await (await fetch(API_BASE+'/hr',{cache:'no-store'})).json()).reps||{};}catch(e){HR={}}
   CRM_EMP=null; CRM_REMOVED=new Set(); $('crmSales').innerHTML='';
   const ids=new Set([...REPS.map(r=>String(r.id)),...Object.keys(c.salesIds||{}),...TM.reps.map(r=>r.ext)]);
   [...ids].sort((x,y)=>(+x)-(+y)).forEach(e=>crmAddRow(e,(c.salesIds||{})[e]||''));
@@ -3225,6 +3227,7 @@ function crmAddRow(ext,val,focusNew,sim){
     <td><input class="crm-line" inputmode="tel" dir="ltr" value="${esc(line)}" placeholder="05xxxxxxxx"><div class="muted ltr crm-sim" dir="ltr" style="font-size:11px;line-height:1.5;margin-top:3px"></div></td>
     <td>${crmEmpField(val)}<div class="crm-n muted">${crmRepName(ext)?'عندنا دلوقتي: '+esc(crmRepName(ext)):''}</div></td>
     <td><select class="crm-t" onchange="orgTeamChanged(this)">${crmTeamOpts((TM.reps.find(r=>r.ext===String(ext))||{}).team||'')}</select></td>
+    <td>${(()=>{const h=HR[String(ext)]||{};const on=h.mode==='online';return `<select class="crm-mode" style="min-width:110px" onchange="this.parentNode.querySelector('.crm-sal').placeholder=this.value==='online'?'راتب الأونلاين':'الراتب'"><option value="office"${on?'':' selected'}>🏢 أوفيس</option><option value="online"${on?' selected':''}>🏠 أونلاين</option></select><input class="crm-sal" type="number" min="0" step="1" inputmode="decimal" dir="ltr" style="width:110px;margin-top:4px" value="${h.salary?esc(h.salary):''}" placeholder="${on?'راتب الأونلاين':'الراتب'}">`})()}</td>
     <td><input class="crm-u" dir="ltr" autocomplete="off" value="${esc((LOGINS[String(ext)]||{}).username||'')}" placeholder="مثلًا hadeer"></td>
     <td><input class="crm-p" dir="ltr" type="password" autocomplete="new-password" placeholder="${(LOGINS[String(ext)]||{}).hasPassword?'متسجّلة ✓ (اكتب لتغييرها)':'6 حروف على الأقل'}"></td>
     <td style="white-space:nowrap"><button class="x susp-b" title="إيقاف مؤقت — الموظف مشي أو في إجازة" onclick="suspToggle(this)">⏸</button><button class="x" title="امسح التحويلة دي" onclick="crmDelRow(this)">✕</button></td>`;
@@ -3285,6 +3288,8 @@ async function orgSave(){
     const simOnly=[...document.querySelectorAll('#crmSales tr[data-sim="1"] .crm-e')].map(i=>i.value.trim()).filter(Boolean);
     const sims={}; document.querySelectorAll('#crmSales tr').forEach(tr=>{const e=tr.querySelector('.crm-e').value.trim(); if(e&&(tr.dataset.imei||tr.dataset.imsi))sims[e]={imei:tr.dataset.imei||'',imsi:tr.dataset.imsi||''}});
     await put('/crm/settings',{salesIds,repNames,lines,exts,simOnly,sims,removed:[...CRM_REMOVED].filter(e=>!seen.has(e))});
+    {const hr={...HR}; document.querySelectorAll('#crmSales tr').forEach(tr=>{const e=tr.querySelector('.crm-e').value.trim(); const m=tr.querySelector('.crm-mode'); if(!e||!m)return;
+      hr[e]={mode:m.value,salary:parseFloat(tr.querySelector('.crm-sal').value)||0};}); HR=(await put('/hr',{reps:hr})).reps||{};}
     TM.teams.forEach(t=>delete t.leaderPassword); (TM.managers||[]).forEach(m=>delete m.password);
     msg('<span style="color:var(--green)">✔ اتحفظ كله</span>');
     await loadConfig(); try{fillSelects()}catch(e){} loadedRange=''; refresh(); loadAppt();

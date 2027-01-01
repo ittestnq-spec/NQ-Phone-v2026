@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f7a6c">
-<title>NQ Admin — أداء المناديب</title>
+<title>NQ Admin — أداء المناديب والحضور</title>
 <style>
 :root{--bg:#f3f5f7;--card:#fff;--tx:#14202b;--mu:#6b7a88;--ln:#e5e9ee;--pr:#0f7a6c;--ps:#e3f3ef;--ok:#16a34a;--mid:#d97706;--bad:#dc2626}
 *{box-sizing:border-box}
@@ -46,6 +46,25 @@ main{padding:12px;max-width:720px;margin:0 auto}
 .sort{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mu);margin-bottom:6px}
 .sort select{border:1px solid var(--ln);border-radius:9px;padding:5px 8px;font:inherit;font-size:13px;background:#fff}
 #printArea{display:none}
+.views{margin-bottom:12px}
+.att .top{display:flex;align-items:center;gap:8px}
+.att .nm{font-weight:700;font-size:16px;flex:1}
+.tag{font-size:11.5px;border-radius:20px;padding:2px 9px;background:var(--ps);color:var(--pr);white-space:nowrap}
+.tag.on{background:#eef2ff;color:#4338ca}
+.abs{font-size:22px;font-weight:800;direction:ltr}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+.dd{border-radius:8px;padding:4px 2px;text-align:center;font-size:11px;line-height:1.3;background:var(--bg);color:var(--mu)}
+.dd b{display:block;font-size:12.5px;color:var(--tx)}
+.dd.p{background:#e8f7ee}.dd.p b{color:#15803d}
+.dd.a{background:#fdecec}.dd.a b{color:var(--bad)}
+.dd.off{background:transparent;opacity:.45}
+.dd.fut{background:transparent;border:1px dashed var(--ln)}
+.dd.x{background:#fff7e6}.dd.x b{color:var(--mid)}
+.pay{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.pay div{background:var(--bg);border-radius:10px;padding:6px 8px;text-align:center}
+.pay b{display:block;font-size:15px}
+.pay span{font-size:11px;color:var(--mu)}
+details.att-d summary{cursor:pointer;color:var(--pr);font-size:13px;margin-top:8px}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff;padding:0;font-size:12pt}
@@ -60,11 +79,14 @@ main{padding:12px;max-width:720px;margin:0 auto}
   #printArea tr{page-break-inside:avoid}
   #printArea tfoot td{font-weight:700;background:#f3f5f7}
   #printArea .ft{margin-top:4mm;color:#666;font-size:9pt}
+  body.land #printArea table.grid{font-size:7.5pt}
+  body.land #printArea table.grid td,body.land #printArea table.grid th{padding:1mm .6mm}
+  #printArea .pb{page-break-before:always}
 }
 </style>
 </head>
 <body>
-<header><h1>📊 أداء المناديب</h1><button id="btnPrint" onclick="printReport()" style="display:none">🖨️ طباعة</button><button id="btnOut" onclick="logout()" style="display:none">خروج</button></header>
+<header><h1>📊 أداء المناديب والحضور</h1><button id="btnPrint" onclick="printReport()" style="display:none">🖨️ طباعة</button><button id="btnOut" onclick="logout()" style="display:none">خروج</button></header>
 <main>
   <div id="login" class="card" style="display:none">
     <h2 style="margin:0 0 4px">تسجيل الدخول</h2>
@@ -76,6 +98,21 @@ main{padding:12px;max-width:720px;margin:0 auto}
   </div>
 
   <div id="app" style="display:none">
+    <div class="seg views" id="views"><button data-v="perf" class="on">📊 الأداء</button><button data-v="att">🕘 الحضور والغياب</button></div>
+    <div id="vAtt" style="display:none">
+      <div class="card">
+        <div class="row" style="margin-top:0"><button class="nav" onclick="attStep(-1)">›</button><input type="month" id="aMonth" onchange="attLoad()"><button class="nav" onclick="attStep(1)">‹</button></div>
+        <div class="seg" id="aMode" style="margin-top:10px"><button data-a="" class="on">الكل</button><button data-a="office">🏢 أوفيس</button><button data-a="online">🏠 أونلاين</button></div>
+        <div class="lbl">أيام الشغل من الأحد للخميس (من غير الأجازات الرسمية). «غياب» = يوم شغل عدّى من غير ولا مكالمة.</div>
+      </div>
+      <div class="muted" id="aPeriod" style="font-size:13px;margin:0 4px 8px"></div>
+      <div class="kpis" id="aKpis"></div>
+      <div class="card" style="margin-top:12px">
+        <div class="sort">ترتيب: <select id="aSort" onchange="attPaint()"><option value="absent">الأكتر غياب</option><option value="start">الأتأخر في أول مكالمة</option><option value="name">الاسم</option></select></div>
+        <div id="aList"><div class="muted">⏳</div></div>
+      </div>
+    </div>
+    <div id="vPerf">
     <div class="card">
       <div class="seg" id="mode">
         <button data-m="day" class="on">يومي</button><button data-m="month">شهري</button><button data-m="range">من — إلى</button>
@@ -99,6 +136,7 @@ main{padding:12px;max-width:720px;margin:0 auto}
       <div class="sort">ترتيب: <select id="sortBy" onchange="paint()"><option value="pct">نسبة التارجت</option><option value="out">الصادرة</option><option value="long">أكتر من دقيقتين</option><option value="name">الاسم</option></select></div>
       <div id="list"><div class="muted">⏳</div></div>
     </div>
+    </div>
   </div>
 </main>
 <section id="printArea" dir="rtl"></section>
@@ -109,7 +147,68 @@ const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let MODE='day', DATA=null;
 
+let VIEW='perf', ATT=null, AMODE='';
+function setView(v){VIEW=v;document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('vPerf').style.display=v==='perf'?'block':'none';$('vAtt').style.display=v==='att'?'block':'none';store.set('nqView',v);v==='att'?attLoad():load();}
+function attStep(n){const [y,m]=$('aMonth').value.split('-').map(Number);$('aMonth').value=iso(new Date(y,m-1+n,1)).slice(0,7);attLoad();}
+async function attLoad(){
+  if(!$('aMonth').value)return; $('aList').innerHTML='<div class="muted">⏳ بيحمّل…</div>';
+  try{const r=await fetch(`api/mgr/attendance?month=${$('aMonth').value}&mode=${AMODE}`,{cache:'no-store',credentials:'same-origin'});
+    if(r.status===401)return showLogin(); const j=await r.json(); if(!r.ok)throw new Error(j.detail||'خطأ'); ATT=j; attPaint();
+  }catch(e){$('aList').innerHTML=`<div class="err">✖ ${esc(e.message)}</div>`;}
+}
+const money=v=>(Math.round(v||0)).toLocaleString('en-US');
+const monthName=m=>new Date(m+'-15T12:00').toLocaleDateString('ar-EG',{month:'long',year:'numeric'});
+const toMin=t=>t?(+t.slice(0,2))*60+(+t.slice(3,5)):-1;
+const hmS=t=>{if(!t)return'—';const h=+t.slice(0,2);return (h%12||12)+':'+t.slice(3,5);};
+const hm12=t=>{if(!t)return'—';let h=+t.slice(0,2);const m=t.slice(3,5),pm=h>=12;h=h%12||12;return h+':'+m+(pm?' م':' ص');};
+function attRows(){const j=ATT,k=$('aSort').value;return [...j.rows].sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'ar'):k==='start'?(toMin(y.avgStart)-toMin(x.avgStart)):(y.absent-x.absent)||x.name.localeCompare(y.name,'ar'));}
+function attPaint(){
+  const j=ATT;if(!j)return;
+  $('aPeriod').textContent=`${monthName(j.month)} · أيام الشغل في الشهر: ${j.workdays} · عدّى منها: ${j.counted}`+(j.mode?` · ${j.mode==='online'?'🏠 الأونلاين بس':'🏢 الأوفيس بس'}`:'');
+  const t=j.total,k=[['الموظفين',t.reps],['إجمالي أيام الغياب',t.absent,t.absent?'var(--bad)':'']];
+  if(j.admin&&t.salary)k.push(['إجمالي الرواتب',money(t.salary)],['بعد خصم الغياب',money(t.net),'var(--pr)']);
+  else k.push(['إجمالي أيام الحضور',t.present]);
+  $('aKpis').innerHTML=k.map(([l,v,c])=>`<div class="kpi"><b style="${c?'color:'+c:''}">${esc(v)}</b><span>${l}</span></div>`).join('');
+  const lead=(new Date(j.from+'T12:00').getDay()+1)%7;   // الأسبوع بيبدأ السبت في الجريد
+  $('aList').innerHTML=attRows().map(x=>{
+    const cells=j.days.map(d=>{const v=x.days[d.date];
+      if(!d.work)return v?`<div class="dd x" title="${esc(d.dow)} — اشتغل في يوم أجازة"><b>${hmS(v.first)}</b>${d.day}</div>`:`<div class="dd off" title="${esc(d.holiday||d.dow)}">${d.day}</div>`;
+      if(v)return `<div class="dd p" title="${esc(d.dow)} · أول ${v.first} · آخر ${v.last} · ${v.n} مكالمة"><b>${hmS(v.first)}</b>${d.day}</div>`;
+      if(d.past)return `<div class="dd a" title="${esc(d.dow)} — غياب"><b>غ</b>${d.day}</div>`;
+      return `<div class="dd fut">${d.day}</div>`;}).join('');
+    const pay=j.admin&&x.salary?`<div class="pay"><div><b>${money(x.salary)}</b><span>الراتب</span></div><div><b style="color:var(--bad)">${money(x.deduction)}</b><span>خصم ${x.absent} يوم (${money(x.dayRate)}/يوم)</span></div><div><b style="color:var(--pr)">${money(x.net)}</b><span>المستحق</span></div></div>`:'';
+    return `<div class="rep att" style="display:block">
+      <div class="top"><span class="nm">${esc(x.name)}</span><span class="tag ${x.mode==='online'?'on':''}">${x.mode==='online'?'🏠 أونلاين':'🏢 أوفيس'}</span><span class="abs" style="color:${x.absent?'var(--bad)':'var(--ok)'}">${x.absent}</span></div>
+      <div class="tm">${esc(x.ext)}${x.team?' · '+esc(x.team):''} · حضر ${x.present} يوم · غاب ${x.absent} · متوسط أول مكالمة ${hm12(x.avgStart)}${x.extraDays.length?' · اشتغل '+x.extraDays.length+' يوم أجازة':''}</div>
+      ${pay}
+      <details class="att-d"><summary>أيام الشهر</summary><div class="days">${['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'].map(w=>`<div class="muted" style="font-size:10.5px;text-align:center">${w}</div>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div></details>
+    </div>`;}).join('')||'<div class="muted">مفيش موظفين</div>';
+}
+function printAtt(){
+  const j=ATT;if(!j){alert('استنى لما الأرقام تحمّل');return;}
+  const rows=attRows(),t=j.total,pay=j.admin&&t.salary,wd=j.days.filter(d=>d.work);
+  $('printArea').innerHTML=`<h2>تقرير الحضور والغياب — ${esc(monthName(j.month))}</h2>
+    <div class="sub">أيام الشغل (الأحد → الخميس من غير الأجازات): ${j.workdays} · عدّى منها: ${j.counted}${j.mode?' · '+(j.mode==='online'?'الأونلاين بس':'الأوفيس بس'):''}</div>
+    <table><thead><tr><th>#</th><th>الموظف</th><th>التحويلة</th><th>النوع</th><th>حضر</th><th>غاب</th><th>متوسط أول مكالمة</th><th>أيام الغياب</th>${pay?'<th>الراتب</th><th>خصم الغياب</th><th>المستحق</th>':''}</tr></thead>
+    <tbody>${rows.map((x,i)=>`<tr><td>${i+1}</td><td class="n">${esc(x.name)}</td><td>${esc(x.ext)}</td><td>${x.mode==='online'?'أونلاين':'أوفيس'}</td><td>${x.present}</td><td><b>${x.absent}</b></td><td>${hm12(x.avgStart)}</td><td style="font-size:9pt">${x.absentDays.map(d=>+d.slice(8)).join('، ')||'—'}</td>${pay?`<td>${x.salary?money(x.salary):'—'}</td><td>${x.salary?money(x.deduction):'—'}</td><td><b>${x.salary?money(x.net):'—'}</b></td>`:''}</tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="4">الإجمالي (${rows.length} موظف)</td><td>${t.present}</td><td>${t.absent}</td><td colspan="2"></td>${pay?`<td>${money(t.salary)}</td><td>${money(t.deduction)}</td><td>${money(t.net)}</td>`:''}</tr></tfoot></table>
+    <h2 class="pb">أول مكالمة في كل يوم شغل — ${esc(monthName(j.month))}</h2>
+    <div class="sub">غ = غياب · — = يوم لسه ماجاش</div>
+    <table class="grid"><thead><tr><th>الموظف</th>${wd.map(d=>`<th>${d.day}<br>${['حد','ن','ث','ر','خ','ج','س'][new Date(d.date+'T12:00').getDay()]}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(x=>`<tr><td class="n">${esc(x.name)}</td>${wd.map(d=>{const v=x.days[d.date];return `<td>${v?v.first:(d.past?'<b>غ</b>':'—')}</td>`}).join('')}</tr>`).join('')}</tbody></table>
+    <div class="ft">اتطبع ${new Date().toLocaleString('ar-EG')} — NQ Call Monitor</div>`;
+  document.body.classList.add('land');
+  const st=document.createElement('style');st.id='landPage';st.textContent='@media print{@page{size:A4 landscape;margin:8mm}}';document.head.appendChild(st);
+  const done=()=>{document.body.classList.remove('land');const e=$('landPage');if(e)e.remove();};
+  const title='الحضور '+j.month;
+  try{if(window.NQAdmin&&NQAdmin.print){NQAdmin.print(title);setTimeout(done,3000);return;}}catch(e){}
+  const old=document.title;document.title=title;window.print();setTimeout(()=>{document.title=old;done();},1000);
+}
 function init(){
+  $('aMonth').value=iso(new Date()).slice(0,7);
+  document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+  document.querySelectorAll('#aMode button').forEach(b=>b.onclick=()=>{AMODE=b.dataset.a;document.querySelectorAll('#aMode button').forEach(x=>x.classList.toggle('on',x===b));attLoad();});
   const t=new Date();$('dDay').value=iso(t);$('dMonth').value=iso(t).slice(0,7);
   $('dFrom').value=iso(new Date(t.getFullYear(),t.getMonth(),1));$('dTo').value=iso(t);
   $('perDay').value=store.get('nqPerDay','100');
@@ -162,6 +261,7 @@ function paint(){
 }
 /* 🖨️ طباعة: جدول بالترتيب الحالي — في تطبيق NQ Admin بيفتح طباعة أندرويد (أو حفظ PDF)، وفي المتصفح طباعة عادية */
 function printReport(){
+  if(VIEW==='att')return printAtt();
   const j=DATA;if(!j){alert('استنى لما الأرقام تحمّل');return;}
   const k=$('sortBy').value,rows=[...j.rows].sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'ar'):(y[k]-x[k])||(y.pct-x.pct)),t=j.total;
   const per=j.from===j.to?fmtD(j.from):fmtD(j.from)+' — '+fmtD(j.to);
@@ -185,9 +285,9 @@ async function login(){
   }catch(e){$('le').textContent='✖ '+e.message;}
 }
 async function logout(){try{await fetch('api/auth/logout',{method:'POST',credentials:'same-origin'});}catch(e){}showLogin();}
-function start(){$('login').style.display='none';$('app').style.display='block';$('btnOut').style.display='';$('btnPrint').style.display='';load();}
+function start(){$('login').style.display='none';$('app').style.display='block';$('btnOut').style.display='';$('btnPrint').style.display='';setView(store.get('nqView','perf')==='att'?'att':'perf');}
 init();start();
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('app').style.display!=='none')load();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('app').style.display!=='none')(VIEW==='att'?attLoad():load());});
 </script>
 </body>
 </html>
