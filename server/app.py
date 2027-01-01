@@ -324,10 +324,10 @@ async def leader_scope(request, call_next):
     info = leader_info(user)
     if info:
         if info["role"] == "rep":   # المندوب: يقرا حاجته بس — من غير أي إعدادات أو تعديل
-            if (LEADER_DENY.match(path) or path.startswith(("/api/teams", "/api/logins", "/api/crm/settings", "/api/diag", "/api/netq"))) or \
+            if (LEADER_DENY.match(path) or path.startswith(("/api/teams", "/api/logins", "/api/crm/settings", "/api/diag", "/api/netq", "/api/hr"))) or \
                     (request.method != "GET" and path.startswith("/api/") and not path.startswith(REP_WRITE)):
                 return JSONResponse({"detail": "الصفحة دي للمدير بس"}, 403)
-        elif LEADER_DENY.match(path) and (request.method != "GET" or path.startswith(("/api/logins", "/api/ops/smtp"))):
+        elif path.startswith("/api/hr") or (LEADER_DENY.match(path) and (request.method != "GET" or path.startswith(("/api/logins", "/api/ops/smtp")))):
             return JSONResponse({"detail": "الإعدادات للمدير بس"}, 403)
     tok = SCOPE.set(info)
     try:
@@ -1531,7 +1531,12 @@ GOALS.CTX.update(dir=DATA_DIR, tz=TZ, calls=lambda a, b: unscoped(OPS.calls_c, a
 import mgr as MGR  # noqa: E402  — تطبيق الإدارة: ملخص المناديب (صادرة / أكتر من دقيقتين / تحقيق التارجت)
 app.include_router(MGR.router)
 MGR.CTX.update(calls=lambda a, b: unscoped(OPS.calls_c, a, b), reps=lambda: unscoped(config).get("reps", []),
-               teams=_teams_file, scope=lambda: SCOPE.get(), workdays=lambda a, b: GOALS.workdays(a, b))
+               teams=_teams_file, scope=lambda: SCOPE.get(), workdays=lambda a, b: GOALS.workdays(a, b),
+               is_workday=lambda d: WCAL.is_workday(d), holiday=lambda d: WCAL.holiday_on(d), today=lambda: WCAL.today())
+import hr as HR  # noqa: E402  — نوع الشغل (أونلاين / أوفيس) والراتب: للمدير بس
+HR.CTX["dir"] = DATA_DIR
+app.include_router(HR.router)
+MGR.CTX["hr"] = HR.load
 import todo as TODO  # noqa: E402
 app.include_router(TODO.router)
 import remotedial as RDIAL  # noqa: E402
