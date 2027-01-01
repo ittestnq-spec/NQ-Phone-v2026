@@ -1143,6 +1143,12 @@ html[data-v2][data-v2][data-v2][data-nqm] body #dialMenu.sheet-bg.on { display:f
 html[data-v2][data-v2][data-v2][data-nqm] body #dialMenu .dmenu { position:static !important; margin:60px 12px 0 !important; width:auto !important; min-width:220px !important; max-width:280px !important; padding:6px 0 !important; border-radius:16px !important; box-shadow:0 10px 30px rgba(0,0,0,.2) !important; animation:none !important; transform:none !important; max-height:none !important; }
 html[data-nqm] #dialMenu .dmenu button { display:flex; align-items:center; gap:12px; width:100%; border:0; background:none; padding:13px 18px; font:inherit; font-size:15px; color:inherit; text-align:start; cursor:pointer; }
 html[data-nqm] #dialMenu .dmenu button:active { background:rgba(0,0,0,.06); }
+/* 7.0.41: شكل لوحة الاتصال في «المظهر» بنفس شكل فاتح/غامق */
+html[data-v2][data-v2][data-v2] body #scrSettings .seg.dmode { display:flex !important; margin:4px 16px 0 !important; padding:4px !important; gap:4px !important; background:var(--v-seg) !important; border:0 !important; border-radius:10px !important; box-shadow:none !important; }
+html[data-v2][data-v2][data-v2] body #scrSettings .seg.dmode button { flex:1; height:36px !important; padding:0 !important; border:0 !important; border-radius:8px !important; background:none !important; color:var(--v-mu) !important; font:inherit !important; font-size:14px !important; box-shadow:none !important; }
+html[data-v2][data-v2][data-v2] body #scrSettings .seg.dmode button.sel, html[data-v2][data-v2][data-v2] body #scrSettings .seg.dmode button.on { background:var(--v-sf) !important; color:var(--v-prd) !important; font-weight:600 !important; box-shadow:0 1px 2px rgba(15,27,45,.08) !important; }
+html[data-v2][data-v2][data-v2] body #scrSettings .seg.dmode { margin:0 16px 12px !important; }
+html[data-v2][data-v2][data-v2] body #scrSettings .seg.dmode { margin-top:6px !important; }
 /* 7.0.39: مودات لوحة الاتصال (ولادي / بناتي) — ألوان وأشكال بس */
 html[data-dialmode=boys][data-dialmode][data-dialmode][data-dialmode][data-v2][data-v2][data-v2] body #scrDial { background:#0B2545 !important; color:#E6F1FB !important; }
 html[data-dialmode=boys][data-dialmode][data-dialmode][data-dialmode][data-v2][data-v2][data-v2] body #scrDial .topbar, html[data-dialmode=boys][data-dialmode][data-dialmode][data-dialmode][data-v2][data-v2][data-v2] body #scrDial .topbar b, html[data-dialmode=boys][data-dialmode][data-dialmode][data-dialmode][data-v2][data-v2][data-v2] body #scrDial #whoExt { color:#E6F1FB !important; }
@@ -1319,14 +1325,6 @@ html[data-nqm] #scrDial .who b { display:flex; align-items:center; font-size:17p
       <div><b>صوت الأرقام</b><small>يطلع صوت لما تدوس على الأرقام وانت بتكتب الرقم</small></div>
       <label class="tg"><input type="checkbox" id="keyTonePref" checked onchange="NQKeyTone.set(this.checked)"><span></span></label>
     </div>
-    <div class="switch">
-      <div><b>شكل لوحة الاتصال</b><small>اختار المود اللي يعجبك — بيتحفظ على جهازك</small></div>
-      <select id="dialModePref" onchange="NQDialMode.set(this.value)" style="min-width:120px">
-        <option value="">عادي</option>
-        <option value="boys">مود ولادي (أزرق)</option>
-        <option value="girls">مود بناتي (وردي)</option>
-      </select>
-    </div>
   </div>
   <div class="v-lbl">بعد المكالمة</div>
   <div id="keepCard" style="display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px"></div>
@@ -1361,6 +1359,8 @@ html[data-nqm] #scrDial .who b { display:flex; align-items:center; font-size:17p
   </div>
   <div class="v-lbl">المظهر</div>
   <div class="seg thm" style="display:inline-flex;gap:4px"><button data-t="light" onclick="setTheme('light')">فاتح</button><button data-t="dark" onclick="setTheme('dark')">غامق</button><button data-t="auto" onclick="setTheme('auto')">زي الموبايل</button></div>
+  <div class="v-lbl">شكل لوحة الاتصال</div>
+  <div class="seg dmode" style="display:inline-flex;gap:4px;margin-top:6px"><button data-dm="" onclick="NQDialMode.set('')">عادي</button><button data-dm="boys" onclick="NQDialMode.set('boys')">ولادي 💙</button><button data-dm="girls" onclick="NQDialMode.set('girls')">بناتي 🎀</button></div>
   <div class="v-lbl">الحساب</div>
   <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px">
     <b>حسابك</b>
@@ -2386,7 +2386,7 @@ const KEYS = [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO
 /* شكل لوحة الاتصال: عادي / ولادي (أزرق، أزرار مربعة) / بناتي (وردي، أزرار دايرية) — ألوان وأشكال بس، المقاسات زي ما هي */
 const NQDialMode = {
   get() { const v = NQPrefs.get("dialMode", ""); return v === "boys" || v === "girls" ? v : ""; },
-  apply() { const v = this.get(); if (v) document.documentElement.setAttribute("data-dialmode", v); else document.documentElement.removeAttribute("data-dialmode"); try { const s = document.getElementById("dialModePref"); if (s) s.value = v; } catch (e) {} },
+  apply() { const v = this.get(); if (v) document.documentElement.setAttribute("data-dialmode", v); else document.documentElement.removeAttribute("data-dialmode"); try { document.querySelectorAll(".dmode button").forEach(b => b.classList.toggle("on", (b.dataset.dm || "") === v)); } catch (e) {} },
   set(v) { NQPrefs.set("dialMode", v || ""); this.apply(); }
 };
 document.addEventListener("DOMContentLoaded", () => { try { NQDialMode.apply(); } catch (e) {} });
